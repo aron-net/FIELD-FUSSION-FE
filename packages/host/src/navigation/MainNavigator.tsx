@@ -1,9 +1,13 @@
 import React from 'react';
+
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
+
+import RegisterScreen from 'auth/src/screens/RegisterScreen';
+
 import TabsNavigator from './TabsNavigator';
-import {colors} from '../theme';
 
 export type MainStackParamList = {
+  Register: undefined;
   Tabs: undefined;
 };
 
@@ -12,11 +16,17 @@ const Main = createNativeStackNavigator<MainStackParamList>();
 const MainNavigator = () => {
   return (
     <Main.Navigator
-      screenOptions={{
-        headerShown: false,
-        contentStyle: {backgroundColor: colors.background},
-      }}>
-      <Main.Screen name="Tabs" component={TabsNavigator} />
+      initialRouteName="Tabs"
+      screenOptions={{headerShown: false}}>
+      <Main.Screen
+        name="Tabs"
+        component={TabsNavigator}
+      />
+
+      <Main.Screen
+        name="Register"
+        component={RegisterScreen}
+      />
     </Main.Navigator>
   );
 };

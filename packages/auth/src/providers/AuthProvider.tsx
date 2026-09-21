@@ -1,5 +1,7 @@
 import React from 'react';
+
 import AuthService from '../services/AuthService';
+
 import {AuthContext} from '../contexts/AuthContext';
 
 enum ActionTypes {
@@ -9,9 +11,16 @@ enum ActionTypes {
 }
 
 type Action =
-  | {type: ActionTypes.RESTORE_TOKEN; payload: boolean}
-  | {type: ActionTypes.SIGN_IN}
-  | {type: ActionTypes.SIGN_OUT};
+  | {
+      type: ActionTypes.RESTORE_TOKEN;
+      payload: boolean;
+    }
+  | {
+      type: ActionTypes.SIGN_IN;
+    }
+  | {
+      type: ActionTypes.SIGN_OUT;
+    };
 
 type State = {
   isLoading: boolean;
@@ -26,16 +35,19 @@ const reducer = (prevState: State, action: Action): State => {
         isSignout: action.payload,
         isLoading: false,
       };
+
     case ActionTypes.SIGN_IN:
       return {
         ...prevState,
         isSignout: false,
       };
+
     case ActionTypes.SIGN_OUT:
       return {
         ...prevState,
         isSignout: true,
       };
+
     default:
       return prevState;
   }
@@ -53,46 +65,61 @@ const AuthProvider = ({
 
   const authContext = React.useMemo(
     () => ({
-      signIn: async () => {
-        try {
-          await AuthService.shared.setCredentials('dummy-auth-token');
-          dispatch({type: ActionTypes.SIGN_IN});
-        } catch {
-          // credentials failed to persist — remain signed out
+      signIn: async (token: string, user?: unknown) => {
+        await AuthService.shared.setCredentials(token);
+
+        if (user) {
+          await AuthService.shared.setUser(user);
         }
+
+        dispatch({
+          type: ActionTypes.SIGN_IN,
+        });
       },
+
       signOut: async () => {
-        try {
-          await AuthService.shared.removeCredentials();
-        } catch {}
-        dispatch({type: ActionTypes.SIGN_OUT});
+        await AuthService.shared.removeCredentials();
+
+        dispatch({
+          type: ActionTypes.SIGN_OUT,
+        });
       },
-      signUp: async () => {
-        try {
-          await AuthService.shared.setCredentials('dummy-auth-token');
-          dispatch({type: ActionTypes.SIGN_IN});
-        } catch {
-          // credentials failed to persist — remain signed out
+
+      signUp: async (token: string, user?: unknown) => {
+        await AuthService.shared.setCredentials(token);
+
+        if (user) {
+          await AuthService.shared.setUser(user);
         }
+
+        dispatch({
+          type: ActionTypes.SIGN_IN,
+        });
       },
     }),
     [],
   );
 
   React.useEffect(() => {
-    const restoreToken = async () => {
-      let userToken;
-
+    const restoreSession = async () => {
       try {
-        userToken = await AuthService.shared.getCredentials();
-      } catch {
-        // no stored credentials — fall through and treat as signed out
-      }
+        const userToken = await AuthService.shared.getCredentials();
 
-      dispatch({type: ActionTypes.RESTORE_TOKEN, payload: !userToken});
+        dispatch({
+          type: ActionTypes.RESTORE_TOKEN,
+          payload: !userToken,
+        });
+      } catch (error) {
+        console.error('Failed to restore EzyFarm session:', error);
+
+        dispatch({
+          type: ActionTypes.RESTORE_TOKEN,
+          payload: true,
+        });
+      }
     };
 
-    restoreToken();
+    restoreSession();
   }, []);
 
   return (

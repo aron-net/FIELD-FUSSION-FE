@@ -41,3 +41,4 @@ eas submit --platform android
 and choose the build you want to submit.
 
 ---
+android:usesCleartextTraffic="${usesCleartextTraffic}"

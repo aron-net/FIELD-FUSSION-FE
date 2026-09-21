@@ -1,18 +1,156 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Keychain from 'react-native-keychain';
+
+type StoredAuth = {
+  token: string;
+  user: unknown | null;
+};
 
 class AuthService {
-  private readonly TOKEN_KEY = 'token';
+  private readonly SERVICE = 'ezyfarm.auth';
 
-  getCredentials(): Promise<string | null> {
-    return AsyncStorage.getItem(this.TOKEN_KEY);
+  async getCredentials(): Promise<string | null> {
+    try {
+      const credentials =
+        await Keychain.getGenericPassword({
+          service: this.SERVICE,
+        });
+
+      if (!credentials) {
+        return null;
+      }
+
+      const storedAuth: StoredAuth =
+        JSON.parse(credentials.password);
+
+      return storedAuth.token || null;
+    } catch (error) {
+      console.error(
+        'AuthService: Failed to read credentials',
+        error,
+      );
+
+      return null;
+    }
   }
 
-  setCredentials(token: string): Promise<void> {
-    return AsyncStorage.setItem(this.TOKEN_KEY, token);
+  async setCredentials(
+    token: string,
+  ): Promise<void> {
+    try {
+      const user = await this.getUser();
+
+      const storedAuth: StoredAuth = {
+        token,
+        user,
+      };
+
+      await Keychain.setGenericPassword(
+        'ezyfarm',
+        JSON.stringify(storedAuth),
+        {
+          service: this.SERVICE,
+        },
+      );
+    } catch (error) {
+      console.error(
+        'AuthService: Failed to save credentials',
+        error,
+      );
+
+      throw error;
+    }
   }
 
-  removeCredentials(): Promise<void> {
-    return AsyncStorage.removeItem(this.TOKEN_KEY);
+  async setUser(
+    user: unknown,
+  ): Promise<void> {
+    try {
+      const token = await this.getCredentials();
+
+      if (!token) {
+        return;
+      }
+
+      const storedAuth: StoredAuth = {
+        token,
+        user,
+      };
+
+      await Keychain.setGenericPassword(
+        'ezyfarm',
+        JSON.stringify(storedAuth),
+        {
+          service: this.SERVICE,
+        },
+      );
+    } catch (error) {
+      console.error(
+        'AuthService: Failed to save user',
+        error,
+      );
+
+      throw error;
+    }
+  }
+
+  async getUser(): Promise<unknown | null> {
+    try {
+      const credentials =
+        await Keychain.getGenericPassword({
+          service: this.SERVICE,
+        });
+
+      if (!credentials) {
+        return null;
+      }
+
+      const storedAuth: StoredAuth =
+        JSON.parse(credentials.password);
+
+      return storedAuth.user || null;
+    } catch (error) {
+      console.error(
+        'AuthService: Failed to read user',
+        error,
+      );
+
+      return null;
+    }
+  }
+
+  async getStoredAuth(): Promise<StoredAuth | null> {
+    try {
+      const credentials =
+        await Keychain.getGenericPassword({
+          service: this.SERVICE,
+        });
+
+      if (!credentials) {
+        return null;
+      }
+
+      return JSON.parse(credentials.password);
+    } catch (error) {
+      console.error(
+        'AuthService: Failed to read stored auth',
+        error,
+      );
+
+      return null;
+    }
+  }
+
+  async removeCredentials(): Promise<void> {
+    try {
+      await Keychain.resetGenericPassword({
+        service: this.SERVICE,
+      });
+    } catch (error) {
+      console.error(
+        'AuthService: Failed to remove credentials',
+        error,
+      );
+    }
   }
 
   static shared = new AuthService();
