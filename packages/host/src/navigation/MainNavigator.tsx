@@ -18,15 +18,9 @@ const MainNavigator = () => {
     <Main.Navigator
       initialRouteName="Tabs"
       screenOptions={{headerShown: false}}>
-      <Main.Screen
-        name="Tabs"
-        component={TabsNavigator}
-      />
+      <Main.Screen name="Tabs" component={TabsNavigator} />
 
-      <Main.Screen
-        name="Register"
-        component={RegisterScreen}
-      />
+      <Main.Screen name="Register" component={RegisterScreen} />
     </Main.Navigator>
   );
 };

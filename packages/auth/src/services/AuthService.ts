@@ -10,32 +10,25 @@ class AuthService {
 
   async getCredentials(): Promise<string | null> {
     try {
-      const credentials =
-        await Keychain.getGenericPassword({
-          service: this.SERVICE,
-        });
+      const credentials = await Keychain.getGenericPassword({
+        service: this.SERVICE,
+      });
 
       if (!credentials) {
         return null;
       }
 
-      const storedAuth: StoredAuth =
-        JSON.parse(credentials.password);
+      const storedAuth: StoredAuth = JSON.parse(credentials.password);
 
       return storedAuth.token || null;
     } catch (error) {
-      console.error(
-        'AuthService: Failed to read credentials',
-        error,
-      );
+      console.error('AuthService: Failed to read credentials', error);
 
       return null;
     }
   }
 
-  async setCredentials(
-    token: string,
-  ): Promise<void> {
+  async setCredentials(token: string): Promise<void> {
     try {
       const user = await this.getUser();
 
@@ -44,26 +37,17 @@ class AuthService {
         user,
       };
 
-      await Keychain.setGenericPassword(
-        'ezyfarm',
-        JSON.stringify(storedAuth),
-        {
-          service: this.SERVICE,
-        },
-      );
+      await Keychain.setGenericPassword('ezyfarm', JSON.stringify(storedAuth), {
+        service: this.SERVICE,
+      });
     } catch (error) {
-      console.error(
-        'AuthService: Failed to save credentials',
-        error,
-      );
+      console.error('AuthService: Failed to save credentials', error);
 
       throw error;
     }
   }
 
-  async setUser(
-    user: unknown,
-  ): Promise<void> {
+  async setUser(user: unknown): Promise<void> {
     try {
       const token = await this.getCredentials();
 
@@ -76,18 +60,11 @@ class AuthService {
         user,
       };
 
-      await Keychain.setGenericPassword(
-        'ezyfarm',
-        JSON.stringify(storedAuth),
-        {
-          service: this.SERVICE,
-        },
-      );
+      await Keychain.setGenericPassword('ezyfarm', JSON.stringify(storedAuth), {
+        service: this.SERVICE,
+      });
     } catch (error) {
-      console.error(
-        'AuthService: Failed to save user',
-        error,
-      );
+      console.error('AuthService: Failed to save user', error);
 
       throw error;
     }
@@ -95,24 +72,19 @@ class AuthService {
 
   async getUser(): Promise<unknown | null> {
     try {
-      const credentials =
-        await Keychain.getGenericPassword({
-          service: this.SERVICE,
-        });
+      const credentials = await Keychain.getGenericPassword({
+        service: this.SERVICE,
+      });
 
       if (!credentials) {
         return null;
       }
 
-      const storedAuth: StoredAuth =
-        JSON.parse(credentials.password);
+      const storedAuth: StoredAuth = JSON.parse(credentials.password);
 
       return storedAuth.user || null;
     } catch (error) {
-      console.error(
-        'AuthService: Failed to read user',
-        error,
-      );
+      console.error('AuthService: Failed to read user', error);
 
       return null;
     }
@@ -120,10 +92,9 @@ class AuthService {
 
   async getStoredAuth(): Promise<StoredAuth | null> {
     try {
-      const credentials =
-        await Keychain.getGenericPassword({
-          service: this.SERVICE,
-        });
+      const credentials = await Keychain.getGenericPassword({
+        service: this.SERVICE,
+      });
 
       if (!credentials) {
         return null;
@@ -131,10 +102,7 @@ class AuthService {
 
       return JSON.parse(credentials.password);
     } catch (error) {
-      console.error(
-        'AuthService: Failed to read stored auth',
-        error,
-      );
+      console.error('AuthService: Failed to read stored auth', error);
 
       return null;
     }
@@ -146,10 +114,7 @@ class AuthService {
         service: this.SERVICE,
       });
     } catch (error) {
-      console.error(
-        'AuthService: Failed to remove credentials',
-        error,
-      );
+      console.error('AuthService: Failed to remove credentials', error);
     }
   }
 

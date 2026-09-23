@@ -12,7 +12,7 @@ const MAX_RECONNECT_DELAY_MS = 30000;
 class KrakenWebSocketService {
   private static _instance: KrakenWebSocketService;
 
-  private ws: WebSocket | null = null;
+  private ws: InstanceType<typeof WebSocket> | null = null;
   private listeners = new Map<string, Set<PriceListener>>();
   private prices = new Map<string, number>();
   private reconnectDelay = RECONNECT_DELAY_MS;
@@ -50,12 +50,13 @@ class KrakenWebSocketService {
 
     this.intentionalClose = false;
     this.setStatus('connecting');
-    this.ws = new WebSocket(WS_URL);
+    const socket = new WebSocket(WS_URL);
+    this.ws = socket;
 
-    this.ws.onopen = () => {
+    socket.onopen = () => {
       this.reconnectDelay = RECONNECT_DELAY_MS;
       this.setStatus('connected');
-      this.ws?.send(
+      socket.send(
         JSON.stringify({
           event: 'subscribe',
           pair: ASSETS.map(a => a.krakenPair),
@@ -64,11 +65,11 @@ class KrakenWebSocketService {
       );
     };
 
-    this.ws.onmessage = event => {
+    socket.onmessage = event => {
       this.handleMessage(event.data);
     };
 
-    this.ws.onclose = () => {
+    socket.onclose = () => {
       if (!this.intentionalClose) {
         this.setStatus('reconnecting');
         this.scheduleReconnect();
@@ -77,8 +78,8 @@ class KrakenWebSocketService {
       }
     };
 
-    this.ws.onerror = () => {
-      this.ws?.close();
+    socket.onerror = () => {
+      socket.close();
     };
   }
 

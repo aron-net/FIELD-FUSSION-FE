@@ -1,116 +1,114 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>EzyFarm Local Logs</title>
     <style>
-        body {
-            font-family: sans-serif;
-            padding: 20px;
-            background-color: #f9f9f9;
-            color: #333;
-        }
+      body {
+        font-family: sans-serif;
+        padding: 20px;
+        background-color: #f9f9f9;
+        color: #333;
+      }
 
-        h2 {
-            color: #1b4d3e;
-            margin-bottom: 20px;
-        }
+      h2 {
+        color: #1b4d3e;
+        margin-bottom: 20px;
+      }
 
-        .form-group {
-            margin-bottom: 15px;
-        }
+      .form-group {
+        margin-bottom: 15px;
+      }
 
-        label {
-            display: block;
-            margin-bottom: 5px;
-            font-weight: bold;
-            font-size: 14px;
-        }
+      label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: bold;
+        font-size: 14px;
+      }
 
-        select,
-        input {
-            width: 100%;
-            padding: 12px;
-            border: 1px solid #ccc;
-            border-radius: 6px;
-            box-sizing: border-box;
-            font-size: 16px;
-        }
+      select,
+      input {
+        width: 100%;
+        padding: 12px;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        box-sizing: border-box;
+        font-size: 16px;
+      }
 
-        button {
-            background-color: #1b4d3e;
-            color: white;
-            border: none;
-            font-weight: bold;
-            padding: 14px;
-            width: 100%;
-            border-radius: 6px;
-            font-size: 16px;
-            margin-top: 15px;
-            cursor: pointer;
-        }
+      button {
+        background-color: #1b4d3e;
+        color: white;
+        border: none;
+        font-weight: bold;
+        padding: 14px;
+        width: 100%;
+        border-radius: 6px;
+        font-size: 16px;
+        margin-top: 15px;
+        cursor: pointer;
+      }
     </style>
-</head>
+  </head>
 
-<body>
+  <body>
     <h2>📝 Log Crop Yield</h2>
 
     <div class="form-group">
-        <label>Select Crop Value Chain</label>
-        <select id="crop">
-            <option value="Matooke">Matooke (Banana)</option>
-            <option value="Coffee">Coffee Beans</option>
-            <option value="Maize">Maize / Corn</option>
-            <option value="Cassava">Cassava</option>
-        </select>
+      <label>Select Crop Value Chain</label>
+      <select id="crop">
+        <option value="Matooke">Matooke (Banana)</option>
+        <option value="Coffee">Coffee Beans</option>
+        <option value="Maize">Maize / Corn</option>
+        <option value="Cassava">Cassava</option>
+      </select>
     </div>
 
     <div class="form-group">
-        <label>Activity</label>
-        <select id="activity">
-            <option value="Planting">Planting / Sowing</option>
-            <option value="Fertilizing">Applying Fertilizer</option>
-            <option value="Harvesting">Harvesting Yield</option>
-        </select>
+      <label>Activity</label>
+      <select id="activity">
+        <option value="Planting">Planting / Sowing</option>
+        <option value="Fertilizing">Applying Fertilizer</option>
+        <option value="Harvesting">Harvesting Yield</option>
+      </select>
     </div>
 
     <div class="form-group">
-        <label>Weight (Kgs)</label>
-        <input type="number" id="weight" placeholder="e.g. 50">
+      <label>Weight (Kgs)</label>
+      <input type="number" id="weight" placeholder="e.g. 50" />
     </div>
 
     <button onclick="sendToNativeApp()">Save Record Offline</button>
 
     <script>
-        function sendToNativeApp() {
-            const crop = document.getElementById('crop').value;
-            const activity = document.getElementById('activity').value;
-            const weight = document.getElementById('weight').value;
+      function sendToNativeApp() {
+        const crop = document.getElementById('crop').value;
+        const activity = document.getElementById('activity').value;
+        const weight = document.getElementById('weight').value;
 
-            if (!weight || weight <= 0) {
-                alert("Please enter a valid weight quantity.");
-                return;
-            }
-
-            const payload = {
-                action: 'SAVE_FARM_RECORD',
-                crop: crop,
-                activity: activity,
-                weight: parseFloat(weight),
-                offlineId: 'ezy_' + Math.random().toString(36).substring(2, 11),
-                timestamp: new Date().toISOString()
-            };
-
-            // Sends data directly to the native React Native shell via the bridge
-            if (window.ReactNativeWebView) {
-                window.ReactNativeWebView.postMessage(JSON.stringify(payload));
-            } else {
-                alert("WebView engine link broken.");
-            }
+        if (!weight || weight <= 0) {
+          alert('Please enter a valid weight quantity.');
+          return;
         }
-    </script>
-</body>
 
+        const payload = {
+          action: 'SAVE_FARM_RECORD',
+          crop: crop,
+          activity: activity,
+          weight: parseFloat(weight),
+          offlineId: 'ezy_' + Math.random().toString(36).substring(2, 11),
+          timestamp: new Date().toISOString(),
+        };
+
+        // Sends data directly to the native React Native shell via the bridge
+        if (window.ReactNativeWebView) {
+          window.ReactNativeWebView.postMessage(JSON.stringify(payload));
+        } else {
+          alert('WebView engine link broken.');
+        }
+      }
+    </script>
+  </body>
 </html>
