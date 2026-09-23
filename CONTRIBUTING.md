@@ -1,4 +1,4 @@
-# Contributing to Callstack projects
+# Contributing to EzyFarm
 
 ## Code of Conduct
 
@@ -6,13 +6,13 @@ We want this community to be friendly and respectful to each other. Please read 
 
 ## Our Development Process
 
-The core team works directly on GitHub and all work is public.
+Development work is organized in GitHub issues and pull requests.
 
 ### Development workflow
 
 > **Working on your first pull request?** You can learn how from this _free_ series: [How to Contribute to an Open Source Project on GitHub](https://egghead.io/series/how-to-contribute-to-an-open-source-project-on-github).
 
-1. Fork the repo and create your branch from `master` (a guide on [how to fork a repository](https://help.github.com/articles/fork-a-repo/)).
+1. Fork the repo and create your branch from `development` (a guide on [how to fork a repository](https://help.github.com/articles/fork-a-repo/)).
 1. Do the changes you want and test them out before sending a pull request.
 
 ### Commit message convention
@@ -46,7 +46,7 @@ When you're sending a pull request:
 
 ## Reporting issues
 
-You can report issues on our [bug tracker](https://github.com/callstack/super-app-showcase/issues). Please follow the issue template when opening an issue.
+Please report bugs and feature requests through the repository issue tracker.
 
 ## License
 

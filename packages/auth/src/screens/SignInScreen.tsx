@@ -1,8 +1,4 @@
-import React, {
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, {useMemo, useRef, useState} from 'react';
 
 import {
   ActivityIndicator,
@@ -22,10 +18,9 @@ import {
 
 // import Svg, { Circle } from 'react-native-svg';
 
-import { useAuth } from '../contexts/AuthContext';
+import {useAuth} from '../contexts/AuthContext';
 
-const API_AUTH_URL =
-  'http://10.0.2.2:5000/api/auth/login';
+const API_AUTH_URL = 'http://10.0.2.2:5000/api/auth/login';
 
 type SignInScreenProps = {
   onRegister?: () => void;
@@ -51,79 +46,53 @@ const COLORS = {
   white: '#FFFFFF',
 };
 
-const SignInScreen = ({
-  onRegister,
-  onForgotPin,
-}: SignInScreenProps) => {
-  const { signIn } = useAuth();
+const SignInScreen = ({onRegister, onForgotPin}: SignInScreenProps) => {
+  const {signIn} = useAuth();
 
-  const pinInputRef =
-    useRef<TextInput>(null);
+  const pinInputRef = useRef<TextInput>(null);
 
-  const [phoneNumber, setPhoneNumber] =
-    useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
 
-  const [pin, setPin] =
-    useState('');
+  const [pin, setPin] = useState('');
 
-  const [showPin, setShowPin] =
-    useState(false);
+  const [showPin, setShowPin] = useState(false);
 
-  const [loading, setLoading] =
-    useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const [error, setError] =
-    useState('');
+  const [error, setError] = useState('');
 
-  const [phoneFocused, setPhoneFocused] =
-    useState(false);
+  const [phoneFocused, setPhoneFocused] = useState(false);
 
-  const [pinFocused, setPinFocused] =
-    useState(false);
+  const [pinFocused, setPinFocused] = useState(false);
 
-  const [phoneTouched, setPhoneTouched] =
-    useState(false);
+  const [phoneTouched, setPhoneTouched] = useState(false);
 
-  const [pinTouched, setPinTouched] =
-    useState(false);
+  const [pinTouched, setPinTouched] = useState(false);
 
   const cleanPhoneNumber = useMemo(
     () => phoneNumber.replace(/\D/g, ''),
     [phoneNumber],
   );
 
-  const cleanPin = useMemo(
-    () => pin.replace(/\D/g, ''),
-    [pin],
-  );
+  const cleanPin = useMemo(() => pin.replace(/\D/g, ''), [pin]);
 
   const phoneIsValid =
-    cleanPhoneNumber.length === 9 &&
-    cleanPhoneNumber.startsWith('7');
+    cleanPhoneNumber.length === 9 && cleanPhoneNumber.startsWith('7');
 
-  const pinIsValid =
-    cleanPin.length === 4;
+  const pinIsValid = cleanPin.length === 4;
 
-  const handlePhoneChange = (
-    value: string,
-  ) => {
+  const handlePhoneChange = (value: string) => {
     setError('');
 
-    const digits = value
-      .replace(/\D/g, '')
-      .slice(0, 9);
+    const digits = value.replace(/\D/g, '').slice(0, 9);
 
     setPhoneNumber(digits);
   };
 
-  const handlePinChange = (
-    value: string,
-  ) => {
+  const handlePinChange = (value: string) => {
     setError('');
 
-    const digits = value
-      .replace(/\D/g, '')
-      .slice(0, 4);
+    const digits = value.replace(/\D/g, '').slice(0, 4);
 
     setPin(digits);
 
@@ -134,9 +103,7 @@ const SignInScreen = ({
 
   const validate = () => {
     if (!phoneIsValid) {
-      setError(
-        'Enter a valid Uganda mobile number, for example 700 123 456.',
-      );
+      setError('Enter a valid Uganda mobile number, for example 700 123 456.');
 
       setPhoneTouched(true);
 
@@ -144,9 +111,7 @@ const SignInScreen = ({
     }
 
     if (!pinIsValid) {
-      setError(
-        'Enter your 4-digit PIN to continue.',
-      );
+      setError('Enter your 4-digit PIN to continue.');
 
       setPinTouched(true);
 
@@ -168,20 +133,16 @@ const SignInScreen = ({
     setLoading(true);
 
     try {
-      const response = await fetch(
-        API_AUTH_URL,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type':
-              'application/json',
-          },
-          body: JSON.stringify({
-            phoneNumber: `+256${cleanPhoneNumber}`,
-            pin: cleanPin,
-          }),
+      const response = await fetch(API_AUTH_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
         },
-      );
+        body: JSON.stringify({
+          phoneNumber: `+256${cleanPhoneNumber}`,
+          pin: cleanPin,
+        }),
+      });
 
       let data: any = null;
 
@@ -194,35 +155,24 @@ const SignInScreen = ({
       if (!response.ok) {
         throw new Error(
           data?.message ||
-          'We could not sign you in. Please check your phone number and PIN.',
+            'We could not sign you in. Please check your phone number and PIN.',
         );
       }
 
-      if (
-        !data?.success ||
-        !data?.data?.token
-      ) {
+      if (!data?.success || !data?.data?.token) {
         throw new Error(
           data?.message ||
-          'Login was not accepted. Please check your phone number and PIN.',
+            'Login was not accepted. Please check your phone number and PIN.',
         );
       }
 
-      await signIn(
-        data.data.token,
-        data.data.user,
-      );
+      await signIn(data.data.token, data.data.user);
     } catch (loginError) {
-      console.error(
-        'FIELD FUSSION login error:',
-        loginError,
-      );
+      console.error('EzyFarm login error:', loginError);
 
-      if (
-        loginError instanceof TypeError
-      ) {
+      if (loginError instanceof TypeError) {
         setError(
-          'Unable to connect to FIELD FUSSION. Check your internet connection and try again.',
+          'Unable to connect to EzyFarm. Check your internet connection and try again.',
         );
       } else {
         setError(
@@ -238,7 +188,7 @@ const SignInScreen = ({
 
   const handleForgotPin = () => {
     setError(
-      'PIN recovery will be available soon. Please contact your FIELD FUSSION administrator for assistance.',
+      'PIN recovery will be available soon. Please contact your EzyFarm administrator for assistance.',
     );
     onForgotPin?.();
   };
@@ -248,31 +198,19 @@ const SignInScreen = ({
     onRegister?.();
   };
 
-  const showPhoneError =
-    phoneTouched && !phoneIsValid;
+  const showPhoneError = phoneTouched && !phoneIsValid;
 
-  const showPinError =
-    pinTouched && !pinIsValid;
+  const showPinError = pinTouched && !pinIsValid;
 
   return (
-    <SafeAreaView
-      style={styles.safeArea}>
-      <StatusBar
-        barStyle="dark-content"
-        backgroundColor={COLORS.background}
-      />
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
 
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={
-          Platform.OS === 'ios'
-            ? 'padding'
-            : undefined
-        }>
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
-          contentContainerStyle={
-            styles.scrollContent
-          }
+          contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
           <View style={styles.container}>
@@ -284,7 +222,7 @@ const SignInScreen = ({
                   source={require('../assets/logo.png')}
                   style={styles.logoImage}
                   resizeMode="contain"
-                  accessibilityLabel="FIELD FUSSION logo"
+                  accessibilityLabel="EzyFarm logo"
                 />
               </View>
 
@@ -296,132 +234,75 @@ const SignInScreen = ({
             {/* LOGIN CARD */}
 
             <View style={styles.card}>
-              <View
-                style={
-                  styles.headingSection
-                }>
-                <Text
-                  style={styles.welcomeText}>
-                  Welcome back
-                </Text>
+              <View style={styles.headingSection}>
+                <Text style={styles.welcomeText}>Welcome back</Text>
 
-                <Text
-                  style={styles.heading}>
-                  Sign in to FIELD FUSSION
-                </Text>
+                <Text style={styles.heading}>Sign in to EzyFarm</Text>
 
-                <Text
-                  style={styles.description}>
-                  Manage your farm, records and
-                  opportunities wherever you are.
+                <Text style={styles.description}>
+                  Manage your farm, records and opportunities wherever you are.
                 </Text>
               </View>
 
               {/* ERROR */}
 
               {error ? (
-                <View
-                  style={
-                    styles.errorContainer
-                  }>
-                  <View
-                    style={styles.errorIcon}>
-                    <Text
-                      style={
-                        styles.errorIconText
-                      }>
-                      !
-                    </Text>
+                <View style={styles.errorContainer}>
+                  <View style={styles.errorIcon}>
+                    <Text style={styles.errorIconText}>!</Text>
                   </View>
 
-                  <Text
-                    style={styles.errorText}>
-                    {error}
-                  </Text>
+                  <Text style={styles.errorText}>{error}</Text>
                 </View>
               ) : null}
 
               {/* PHONE NUMBER */}
 
-              <View
-                style={styles.fieldContainer}>
-                <Text style={styles.label}>
-                  Phone number
-                </Text>
+              <View style={styles.fieldContainer}>
+                <Text style={styles.label}>Phone number</Text>
 
                 <View
                   style={[
                     styles.inputContainer,
-                    phoneFocused &&
-                    styles.inputFocused,
-                    showPhoneError &&
-                    styles.inputError,
+                    phoneFocused && styles.inputFocused,
+                    showPhoneError && styles.inputError,
                   ]}>
-                  <View
-                    style={
-                      styles.countryPrefix
-                    }>
-                    <Text style={styles.flag}>
-                      🇺🇬
-                    </Text>
+                  <View style={styles.countryPrefix}>
+                    <Text style={styles.flag}>🇺🇬</Text>
 
-                    <Text
-                      style={
-                        styles.prefixText
-                      }>
-                      +256
-                    </Text>
+                    <Text style={styles.prefixText}>+256</Text>
                   </View>
 
-                  <View
-                    style={
-                      styles.prefixDivider
-                    }
-                  />
+                  <View style={styles.prefixDivider} />
 
                   <TextInput
                     value={phoneNumber}
-                    onChangeText={
-                      handlePhoneChange
-                    }
-                    onFocus={() =>
-                      setPhoneFocused(true)
-                    }
+                    onChangeText={handlePhoneChange}
+                    onFocus={() => setPhoneFocused(true)}
                     onBlur={() => {
                       setPhoneFocused(false);
                       setPhoneTouched(true);
                     }}
                     placeholder="700 123 456"
-                    placeholderTextColor={
-                      COLORS.textMuted
-                    }
+                    placeholderTextColor={COLORS.textMuted}
                     keyboardType="phone-pad"
                     inputMode="tel"
                     autoComplete="tel"
                     textContentType="telephoneNumber"
                     maxLength={9}
                     returnKeyType="next"
-                    style={
-                      styles.phoneInput
-                    }
+                    style={styles.phoneInput}
                     editable={!loading}
                     accessibilityLabel="Phone number"
                   />
                 </View>
 
                 {showPhoneError ? (
-                  <Text
-                    style={
-                      styles.fieldError
-                    }>
-                    Enter a valid Uganda mobile
-                    number.
+                  <Text style={styles.fieldError}>
+                    Enter a valid Uganda mobile number.
                   </Text>
                 ) : (
-                  <Text
-                    style={
-                      styles.helperText
-                    }>
+                  <Text style={styles.helperText}>
                     Enter the 9 digits after +256.
                   </Text>
                 )}
@@ -429,84 +310,50 @@ const SignInScreen = ({
 
               {/* PIN */}
 
-              <View
-                style={styles.fieldContainer}>
-                <View
-                  style={styles.labelRow}>
-                  <Text style={styles.label}>
-                    PIN
-                  </Text>
+              <View style={styles.fieldContainer}>
+                <View style={styles.labelRow}>
+                  <Text style={styles.label}>PIN</Text>
 
                   <Pressable
-                    onPress={
-                      handleForgotPin
-                    }
+                    onPress={handleForgotPin}
                     disabled={loading}
                     hitSlop={8}>
-                    <Text
-                      style={
-                        styles.forgotPin
-                      }>
-                      Forgot PIN?
-                    </Text>
+                    <Text style={styles.forgotPin}>Forgot PIN?</Text>
                   </Pressable>
                 </View>
 
                 {/* Four circular PIN slots */}
 
                 <Pressable
-                  onPress={() =>
-                    pinInputRef.current?.focus()
-                  }
+                  onPress={() => pinInputRef.current?.focus()}
                   disabled={loading}
                   style={styles.pinRow}>
-                  {[0, 1, 2, 3].map(
-                    index => {
-                      const isFilled =
-                        index <
-                        cleanPin.length;
+                  {[0, 1, 2, 3].map(index => {
+                    const isFilled = index < cleanPin.length;
 
-                      const isActive =
-                        index ===
-                        cleanPin.length &&
-                        pinFocused;
+                    const isActive = index === cleanPin.length && pinFocused;
 
-                      return (
-                        <View
-                          key={index}
-                          style={[
-                            styles.pinCircle,
-                            isActive &&
-                            styles.pinCircleActive,
-                            isFilled &&
-                            styles.pinCircleFilled,
-                            showPinError &&
-                            styles.pinCircleError,
-                          ]}>
-                          {isFilled ? (
-                            showPin ? (
-                              <Text
-                                style={
-                                  styles.pinDigit
-                                }>
-                                {
-                                  cleanPin[
-                                  index
-                                  ]
-                                }
-                              </Text>
-                            ) : (
-                              <View
-                                style={
-                                  styles.pinDot
-                                }
-                              />
-                            )
-                          ) : null}
-                        </View>
-                      );
-                    },
-                  )}
+                    return (
+                      <View
+                        key={index}
+                        style={[
+                          styles.pinCircle,
+                          isActive && styles.pinCircleActive,
+                          isFilled && styles.pinCircleFilled,
+                          showPinError && styles.pinCircleError,
+                        ]}>
+                        {isFilled ? (
+                          showPin ? (
+                            <Text style={styles.pinDigit}>
+                              {cleanPin[index]}
+                            </Text>
+                          ) : (
+                            <View style={styles.pinDot} />
+                          )
+                        ) : null}
+                      </View>
+                    );
+                  })}
                 </Pressable>
 
                 {/* Invisible keyboard input */}
@@ -514,15 +361,9 @@ const SignInScreen = ({
                 <TextInput
                   ref={pinInputRef}
                   value={pin}
-                  onChangeText={
-                    handlePinChange
-                  }
-                  onFocus={() =>
-                    setPinFocused(true)
-                  }
-                  onBlur={() =>
-                    setPinFocused(false)
-                  }
+                  onChangeText={handlePinChange}
+                  onFocus={() => setPinFocused(true)}
+                  onBlur={() => setPinFocused(false)}
                   keyboardType="number-pad"
                   inputMode="numeric"
                   maxLength={4}
@@ -530,60 +371,32 @@ const SignInScreen = ({
                   autoComplete="password"
                   textContentType="password"
                   returnKeyType="done"
-                  onSubmitEditing={
-                    handleSubmit
-                  }
-                  style={
-                    styles.hiddenPinInput
-                  }
+                  onSubmitEditing={handleSubmit}
+                  style={styles.hiddenPinInput}
                   editable={!loading}
                   accessibilityLabel="PIN"
                 />
 
                 {/* PIN controls */}
 
-                <View
-                  style={
-                    styles.pinBottomRow
-                  }>
+                <View style={styles.pinBottomRow}>
                   <Pressable
-                    onPress={() =>
-                      setShowPin(
-                        value => !value,
-                      )
-                    }
+                    onPress={() => setShowPin(value => !value)}
                     disabled={loading}
                     hitSlop={8}>
-                    <Text
-                      style={
-                        styles.showPinText
-                      }>
-                      {showPin
-                        ? 'Hide PIN'
-                        : 'Show PIN'}
+                    <Text style={styles.showPinText}>
+                      {showPin ? 'Hide PIN' : 'Show PIN'}
                     </Text>
                   </Pressable>
 
-                  <Text
-                    style={styles.pinHint}>
-                    4 digits
-                  </Text>
+                  <Text style={styles.pinHint}>4 digits</Text>
                 </View>
 
                 {showPinError ? (
-                  <Text
-                    style={
-                      styles.fieldError
-                    }>
-                    Enter your 4-digit PIN.
-                  </Text>
+                  <Text style={styles.fieldError}>Enter your 4-digit PIN.</Text>
                 ) : (
-                  <Text
-                    style={
-                      styles.helperText
-                    }>
-                    Enter the PIN you use to
-                    access FIELD FUSSION.
+                  <Text style={styles.helperText}>
+                    Enter the PIN you use to access EzyFarm.
                   </Text>
                 )}
               </View>
@@ -593,13 +406,10 @@ const SignInScreen = ({
               <Pressable
                 onPress={handleSubmit}
                 disabled={loading}
-                style={({ pressed }) => [
+                style={({pressed}) => [
                   styles.signInButton,
-                  pressed &&
-                  !loading &&
-                  styles.signInButtonPressed,
-                  loading &&
-                  styles.signInButtonDisabled,
+                  pressed && !loading && styles.signInButtonPressed,
+                  loading && styles.signInButtonDisabled,
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel="Sign in"
@@ -609,70 +419,34 @@ const SignInScreen = ({
                 }}>
                 {loading ? (
                   <>
-                    <ActivityIndicator
-                      size="small"
-                      color={COLORS.white}
-                    />
+                    <ActivityIndicator size="small" color={COLORS.white} />
 
-                    <Text
-                      style={
-                        styles.signInButtonText
-                      }>
-                      Signing in...
-                    </Text>
+                    <Text style={styles.signInButtonText}>Signing in...</Text>
                   </>
                 ) : (
                   <>
-                    <Text
-                      style={
-                        styles.signInButtonText
-                      }>
-                      Sign in
-                    </Text>
+                    <Text style={styles.signInButtonText}>Sign in</Text>
 
-                    <Text
-                      style={styles.arrow}>
-                      →
-                    </Text>
+                    <Text style={styles.arrow}>→</Text>
                   </>
                 )}
               </Pressable>
 
               {/* SECURITY */}
 
-              <View
-                style={
-                  styles.securityContainer
-                }>
-                <View
-                  style={
-                    styles.securityIcon
-                  }>
-                  <Text
-                    style={
-                      styles.lockIcon
-                    }>
-                    🔒
-                  </Text>
+              <View style={styles.securityContainer}>
+                <View style={styles.securityIcon}>
+                  <Text style={styles.lockIcon}>🔒</Text>
                 </View>
 
-                <View
-                  style={
-                    styles.securityTextContainer
-                  }>
-                  <Text
-                    style={
-                      styles.securityTitle
-                    }>
+                <View style={styles.securityTextContainer}>
+                  <Text style={styles.securityTitle}>
                     Your account is secure
                   </Text>
 
-                  <Text
-                    style={
-                      styles.securityText
-                    }>
-                    Your authenticated session is
-                    securely stored on this device.
+                  <Text style={styles.securityText}>
+                    Your authenticated session is securely stored on this
+                    device.
                   </Text>
                 </View>
               </View>
@@ -680,14 +454,8 @@ const SignInScreen = ({
 
             {/* REGISTER */}
 
-            <View
-              style={
-                styles.registerSection
-              }>
-              <Text
-                style={styles.registerText}>
-                New to FIELD FUSSION?
-              </Text>
+            <View style={styles.registerSection}>
+              <Text style={styles.registerText}>New to EzyFarm?</Text>
 
               <Pressable
                 onPress={handleRegister}
@@ -695,40 +463,22 @@ const SignInScreen = ({
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel="Create an account">
-                <Text
-                  style={
-                    styles.registerLink
-                  }>
-                  Create an account
-                </Text>
+                <Text style={styles.registerLink}>Create an account</Text>
               </Pressable>
             </View>
 
             {/* FOOTER */}
 
             <View style={styles.footer}>
-              <View
-                style={styles.footerLine}
-              />
+              <View style={styles.footerLine} />
 
-              <View
-                style={
-                  styles.footerContent
-                }>
-                <Text
-                  style={styles.footerIcon}>
-                  🌾
-                </Text>
+              <View style={styles.footerContent}>
+                <Text style={styles.footerIcon}>🌾</Text>
 
-                <Text
-                  style={styles.footerText}>
-                  Built for farmers
-                </Text>
+                <Text style={styles.footerText}>Built for farmers</Text>
               </View>
 
-              <View
-                style={styles.footerLine}
-              />
+              <View style={styles.footerLine} />
             </View>
           </View>
         </ScrollView>

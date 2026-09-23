@@ -40,22 +40,6 @@ jest.mock('@callstack/repack/client', () => ({
         const authMock = require('../auth/mocks/federated');
         return Promise.resolve(authMock.default(module));
       }
-      if (container === 'trading') {
-        switch (module) {
-          case './App':
-            return Promise.resolve({default: () => null});
-          default:
-            throw new Error(`TradingMock: unknown module: ${module}`);
-        }
-      }
-      if (container === 'wallet') {
-        switch (module) {
-          case './App':
-            return Promise.resolve({default: () => null});
-          default:
-            throw new Error(`WalletMock: unknown module: ${module}`);
-        }
-      }
       throw new Error('jest.setup.js: unknown container: ' + container);
     }),
   },
