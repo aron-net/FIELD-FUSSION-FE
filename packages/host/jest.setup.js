@@ -33,6 +33,23 @@ jest.mock('react-native-bootsplash', () => {
   };
 });
 
+jest.mock('react-native-webview', () => {
+  const React = require('react');
+  const {View} = require('react-native');
+
+  return {
+    WebView: props => React.createElement(View, props),
+  };
+});
+
+jest.mock('@react-native-community/netinfo', () => ({
+  fetch: jest.fn().mockResolvedValue({
+    isConnected: false,
+    isInternetReachable: false,
+  }),
+  addEventListener: jest.fn(() => jest.fn()),
+}));
+
 jest.mock('@callstack/repack/client', () => ({
   Federated: {
     importModule: jest.fn((container, module) => {
