@@ -1,7 +1,10 @@
-# Privacy Policy for Super App Showcase
+# Privacy Policy for EzyFarm
 
-No data or personal information is collected by Super App Showcase.
+The current EzyFarm prototype does not collect or transmit personal data.
+Future releases may process account, farm, crop, marketplace, delivery, and
+location information to provide the product features described in the README.
+The privacy policy will be updated before those services are enabled.
 
 ### Contact
 
-If you have any questions or suggestions regarding this privacy policy, do not hesitate to [contact us](mailto:superapp@callstack.com).
+For privacy questions, open an issue in this repository.

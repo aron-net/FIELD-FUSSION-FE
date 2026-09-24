@@ -1,6 +1,6 @@
-import { createAuthProviderMock } from './AuthProvider';
-import { AccountScreenMock } from './AccountScreen';
-import { SignInScreenMock } from './SignInScreen';
+import {createAuthProviderMock} from './AuthProvider';
+import {AccountScreenMock} from './AccountScreen';
+import {SignInScreenMock} from './SignInScreen';
 
 export default (module: string) => {
   switch (module) {

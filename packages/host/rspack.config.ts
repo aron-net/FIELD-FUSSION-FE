@@ -15,7 +15,7 @@ const __dirname = path.dirname(__filename);
  * Learn about Re.Pack configuration: https://re-pack.dev/docs/guides/configuration
  */
 
-export default Repack.defineRspackConfig(({mode, platform}) => {
+export default Repack.defineRspackConfig(({mode}) => {
   return {
     mode,
     context: __dirname,
@@ -73,7 +73,7 @@ export default Repack.defineRspackConfig(({mode, platform}) => {
           },
           type: 'javascript/auto',
         },
-        ...Repack.getAssetTransformRules({svg: 'svgr',}),
+        ...Repack.getAssetTransformRules({svg: 'svgr'}),
       ],
     },
     plugins: [
@@ -88,10 +88,6 @@ export default Repack.defineRspackConfig(({mode, platform}) => {
       new Repack.plugins.ModuleFederationPluginV2({
         name: 'host',
         dts: false,
-        remotes: {
-          trading: `trading@http://localhost:9001/${platform}/mf-manifest.json`,
-          wallet: `wallet@http://localhost:9002/${platform}/mf-manifest.json`,
-        },
         shared: getSharedDependencies({eager: true}),
       }),
       // silence missing @react-native-masked-view optionally required by @react-navigation/elements

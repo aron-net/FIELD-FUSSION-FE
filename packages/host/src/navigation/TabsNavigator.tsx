@@ -1,21 +1,14 @@
 import React from 'react';
 
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import {Platform} from 'react-native';
 
 import {createNativeBottomTabNavigator} from '@bottom-tabs/react-navigation';
 
-import {
-  createNativeStackNavigator,
-} from '@react-navigation/native-stack';
+import {createNativeStackNavigator} from '@react-navigation/native-stack';
 
-import {
-  MaterialDesignIcons as Icon,
-} from '@react-native-vector-icons/material-design-icons/static';
+import {MaterialDesignIcons as Icon} from '@react-native-vector-icons/material-design-icons/static';
+
+import type {AppleIcon} from 'react-native-bottom-tabs';
 
 import AccountScreen from 'auth/src/screens/AccountScreen';
 
@@ -27,8 +20,7 @@ import WeatherScreen from '../screens/WeatherScreen';
 
 import {colors} from '../theme';
 
-type MaterialDesignIconName =
-  React.ComponentProps<typeof Icon>['name'];
+type MaterialDesignIconName = React.ComponentProps<typeof Icon>['name'];
 
 const tabIconName = (routeName: string): MaterialDesignIconName => {
   switch (routeName) {
@@ -177,8 +169,7 @@ export type TabsParamList = {
   Account: undefined;
 };
 
-const Tabs =
-  createNativeBottomTabNavigator<TabsParamList>();
+const Tabs = createNativeBottomTabNavigator<TabsParamList>();
 
 const TabsNavigator = () => {
   return (

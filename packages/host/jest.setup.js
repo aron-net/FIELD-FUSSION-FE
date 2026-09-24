@@ -33,28 +33,29 @@ jest.mock('react-native-bootsplash', () => {
   };
 });
 
+jest.mock('react-native-webview', () => {
+  const React = require('react');
+  const {View} = require('react-native');
+
+  return {
+    WebView: props => React.createElement(View, props),
+  };
+});
+
+jest.mock('@react-native-community/netinfo', () => ({
+  fetch: jest.fn().mockResolvedValue({
+    isConnected: false,
+    isInternetReachable: false,
+  }),
+  addEventListener: jest.fn(() => jest.fn()),
+}));
+
 jest.mock('@callstack/repack/client', () => ({
   Federated: {
     importModule: jest.fn((container, module) => {
       if (container === 'auth') {
         const authMock = require('../auth/mocks/federated');
         return Promise.resolve(authMock.default(module));
-      }
-      if (container === 'trading') {
-        switch (module) {
-          case './App':
-            return Promise.resolve({default: () => null});
-          default:
-            throw new Error(`TradingMock: unknown module: ${module}`);
-        }
-      }
-      if (container === 'wallet') {
-        switch (module) {
-          case './App':
-            return Promise.resolve({default: () => null});
-          default:
-            throw new Error(`WalletMock: unknown module: ${module}`);
-        }
       }
       throw new Error('jest.setup.js: unknown container: ' + container);
     }),
