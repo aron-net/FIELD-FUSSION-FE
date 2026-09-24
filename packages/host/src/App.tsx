@@ -1,5 +1,7 @@
 import React, {useEffect} from 'react';
 
+import {StyleSheet} from 'react-native';
+
 import RNBootSplash from 'react-native-bootsplash';
 
 import {NavigationContainer} from '@react-navigation/native';
@@ -7,6 +9,8 @@ import {NavigationContainer} from '@react-navigation/native';
 import {Provider as PaperProvider} from 'react-native-paper';
 
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
+
+import {PriceProvider} from 'super-app-showcase-sdk';
 
 import AuthProvider from 'auth/src/providers/AuthProvider';
 
@@ -51,31 +55,39 @@ const SignInWrapper = () => {
 
 const App = () => {
   return (
-    <GestureHandlerRootView style={{flex: 1}}>
+    <GestureHandlerRootView style={styles.root}>
       <PaperProvider theme={theme}>
-        <ErrorBoundary name="AuthProvider">
-          <AuthProvider>
-            {(authData: {isSignout: boolean; isLoading: boolean}) => {
-              if (authData.isLoading) {
-                return <SplashScreen />;
-              }
+        <PriceProvider>
+          <ErrorBoundary name="AuthProvider">
+            <AuthProvider>
+              {(authData: {isSignout: boolean; isLoading: boolean}) => {
+                if (authData.isLoading) {
+                  return <SplashScreen />;
+                }
 
-              if (authData.isSignout) {
-                return <SignInWrapper />;
-              }
+                if (authData.isSignout) {
+                  return <SignInWrapper />;
+                }
 
-              return (
-                <NavigationContainer
-                  onReady={() => RNBootSplash.hide({fade: true})}>
-                  <MainNavigator />
-                </NavigationContainer>
-              );
-            }}
-          </AuthProvider>
-        </ErrorBoundary>
+                return (
+                  <NavigationContainer
+                    onReady={() => RNBootSplash.hide({fade: true})}>
+                    <MainNavigator />
+                  </NavigationContainer>
+                );
+              }}
+            </AuthProvider>
+          </ErrorBoundary>
+        </PriceProvider>
       </PaperProvider>
     </GestureHandlerRootView>
   );
 };
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+});
 
 export default App;

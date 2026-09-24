@@ -1,6 +1,11 @@
 import React from 'react';
 
-import {Platform} from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import {createNativeBottomTabNavigator} from '@bottom-tabs/react-navigation';
 
@@ -174,7 +179,7 @@ const Tabs = createNativeBottomTabNavigator<TabsParamList>();
 const TabsNavigator = () => {
   return (
     <Tabs.Navigator
-      tabBar={props => <CustomTabBar {...props} />}
+      tabBar={CustomTabBar}
       screenOptions={{
         sceneStyle: {
           backgroundColor: colors.background,
