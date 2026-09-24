@@ -3,9 +3,12 @@ const API_BASE_URL = 'http://10.0.2.2:5000/api';
 export type WeatherCurrent = {
     time?: string;
     temperature?: number;
+    apparentTemperature?: number;
     feelsLike?: number;
     humidity?: number;
+    relativeHumidity?: number;
     precipitation?: number;
+    precipitationProbability?: number;
     rain?: number;
     showers?: number;
     weatherCode?: number;
@@ -18,6 +21,7 @@ export type WeatherCurrent = {
 
 export type WeatherHourly = {
     time?: string;
+    temperature?: number;
     temperature2m?: number;
     relativeHumidity2m?: number;
     apparentTemperature?: number;
@@ -28,16 +32,20 @@ export type WeatherHourly = {
     weatherCode?: number;
     cloudCover?: number;
     windSpeed10m?: number;
+    windSpeed?: number;
     windDirection10m?: number;
     windGusts10m?: number;
+    windGusts?: number;
     et0FaoEvapotranspiration?: number;
 };
-
 export type WeatherDaily = {
     date?: string;
+    time?: string;
     weatherCode?: number;
     temperature2mMax?: number;
     temperature2mMin?: number;
+    temperatureMax?: number;
+    temperatureMin?: number;
     apparentTemperatureMax?: number;
     apparentTemperatureMin?: number;
     sunrise?: string;
@@ -47,10 +55,13 @@ export type WeatherDaily = {
     showersSum?: number;
     precipitationHours?: number;
     precipitationProbabilityMax?: number;
+    precipitationProbability?: number;
     windSpeed10mMax?: number;
     windGusts10mMax?: number;
     windDirectionDominant?: number;
     et0FaoEvapotranspiration?: number;
+    et0?: number;
+    evapotranspiration?: number;
 };
 
 export type WeatherData = {
@@ -114,5 +125,14 @@ export const getWeather = async (
         );
     }
 
-    return json as WeatherResponse;
+    const weatherResponse = json as WeatherResponse;
+
+    if (!weatherResponse.success) {
+        throw new Error(
+            weatherResponse.message ||
+                'Unable to retrieve weather.',
+        );
+    }
+
+    return weatherResponse;
 };
