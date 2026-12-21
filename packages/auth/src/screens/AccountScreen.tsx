@@ -1,5 +1,12 @@
 import React from 'react';
-import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import {useBottomTabBarHeight} from 'react-native-bottom-tabs';
 import {useAuth} from '../contexts/AuthContext';
 
@@ -26,8 +33,14 @@ const AccountScreen = () => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}>
         <View style={styles.card}>
+          <Image
+            source={require('../assets/logo.png')}
+            style={styles.logo}
+            resizeMode="contain"
+            accessibilityLabel="EzyFarm logo"
+          />
           <Text style={styles.title}>Demo User</Text>
-          <Text style={styles.subtitle}>demo@fintechapp.com</Text>
+          <Text style={styles.subtitle}>demo@ezyfarm.app</Text>
         </View>
       </ScrollView>
 
@@ -61,6 +74,12 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 24,
     gap: 6,
+  },
+  logo: {
+    width: 144,
+    height: 144,
+    alignSelf: 'center',
+    marginBottom: 12,
   },
   title: {
     color: colors.onSurface,

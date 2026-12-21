@@ -10,9 +10,7 @@ type StoredWeather = {
 class WeatherStorageService {
   private readonly SERVICE = 'ezyfarm.weather';
 
-  async saveWeather(
-    weather: WeatherResponse,
-  ): Promise<void> {
+  async saveWeather(weather: WeatherResponse): Promise<void> {
     try {
       const storedWeather: StoredWeather = {
         weather,
@@ -27,41 +25,29 @@ class WeatherStorageService {
         },
       );
     } catch (error) {
-      console.error(
-        'WeatherStorageService: Failed to save weather',
-        error,
-      );
+      console.error('WeatherStorageService: Failed to save weather', error);
     }
   }
 
   async getWeather(): Promise<StoredWeather | null> {
     try {
-      const credentials =
-        await Keychain.getGenericPassword({
-          service: this.SERVICE,
-        });
+      const credentials = await Keychain.getGenericPassword({
+        service: this.SERVICE,
+      });
 
       if (!credentials) {
         return null;
       }
 
-      const stored = JSON.parse(
-        credentials.password,
-      ) as StoredWeather;
+      const stored = JSON.parse(credentials.password) as StoredWeather;
 
-      if (
-        !stored?.weather ||
-        !stored?.savedAt
-      ) {
+      if (!stored?.weather || !stored?.savedAt) {
         return null;
       }
 
       return stored;
     } catch (error) {
-      console.error(
-        'WeatherStorageService: Failed to read weather',
-        error,
-      );
+      console.error('WeatherStorageService: Failed to read weather', error);
 
       return null;
     }
@@ -73,15 +59,11 @@ class WeatherStorageService {
         service: this.SERVICE,
       });
     } catch (error) {
-      console.error(
-        'WeatherStorageService: Failed to clear weather',
-        error,
-      );
+      console.error('WeatherStorageService: Failed to clear weather', error);
     }
   }
 
-  static shared =
-    new WeatherStorageService();
+  static shared = new WeatherStorageService();
 }
 
 export default WeatherStorageService;

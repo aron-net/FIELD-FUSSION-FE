@@ -64,7 +64,6 @@ export default Repack.defineRspackConfig(({mode}) => {
         exposes: {
           './AccountScreen': './src/screens/AccountScreen',
           './SignInScreen': './src/screens/SignInScreen',
-          // './LoginScreen': './src/screens/LoginScreen', // 💡 Exposes our custom 4-Digit Phone Auth Screen to Re.Pack
           './RegisterScreen': './src/screens/RegisterScreen',
           './AuthProvider': './src/providers/AuthProvider',
         },

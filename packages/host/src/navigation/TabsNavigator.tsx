@@ -1,14 +1,14 @@
 import React from 'react';
 
-import { Platform } from 'react-native';
+import {Platform} from 'react-native';
 
-import { createNativeBottomTabNavigator } from '@bottom-tabs/react-navigation';
+import {createNativeBottomTabNavigator} from '@bottom-tabs/react-navigation';
 
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import {createNativeStackNavigator} from '@react-navigation/native-stack';
 
-import { MaterialDesignIcons as Icon } from '@react-native-vector-icons/material-design-icons/static';
+import {MaterialDesignIcons as Icon} from '@react-native-vector-icons/material-design-icons/static';
 
-import type { AppleIcon } from 'react-native-bottom-tabs';
+import type {AppleIcon} from 'react-native-bottom-tabs';
 
 import AccountScreen from 'auth/src/screens/AccountScreen';
 
@@ -16,29 +16,22 @@ import FarmLogsScreen from '../screens/FarmLogsScreen';
 
 import HomeScreen from '../screens/HomeScreen';
 
-import { colors } from '../theme';
+import {colors} from '../theme';
 
-type MaterialDesignIconName =
-  React.ComponentProps<typeof Icon>['name'];
+type MaterialDesignIconName = React.ComponentProps<typeof Icon>['name'];
 
 const tabIcon =
-  (
-    sfSymbol: AppleIcon['sfSymbol'],
-    materialIconName: MaterialDesignIconName,
-  ) =>
-    ({ focused }: { focused: boolean }) =>
-      Platform.OS === 'ios'
-        ? { sfSymbol }
-        : Icon.getImageSourceSync(
+  (sfSymbol: AppleIcon['sfSymbol'], materialIconName: MaterialDesignIconName) =>
+  ({focused}: {focused: boolean}) =>
+    Platform.OS === 'ios'
+      ? {sfSymbol}
+      : Icon.getImageSourceSync(
           materialIconName,
           24,
-          focused
-            ? colors.primary
-            : colors.secondary,
+          focused ? colors.primary : colors.secondary,
         );
 
-const AccountStack =
-  createNativeStackNavigator();
+const AccountStack = createNativeStackNavigator();
 
 const AccountStackScreen = () => (
   <AccountStack.Navigator
@@ -57,7 +50,7 @@ const AccountStackScreen = () => (
     <AccountStack.Screen
       name="AccountMain"
       component={AccountScreen}
-      options={{ title: 'Account' }}
+      options={{title: 'Account'}}
     />
   </AccountStack.Navigator>
 );
@@ -68,8 +61,7 @@ export type TabsParamList = {
   Account: undefined;
 };
 
-const Tabs =
-  createNativeBottomTabNavigator<TabsParamList>();
+const Tabs = createNativeBottomTabNavigator<TabsParamList>();
 
 const TabsNavigator = () => {
   return (
@@ -90,10 +82,7 @@ const TabsNavigator = () => {
         component={HomeScreen}
         options={{
           title: 'Home',
-          tabBarIcon: tabIcon(
-            'house.fill',
-            'home',
-          ),
+          tabBarIcon: tabIcon('house.fill', 'home'),
         }}
       />
       <Tabs.Screen
@@ -101,10 +90,7 @@ const TabsNavigator = () => {
         component={FarmLogsScreen}
         options={{
           title: 'My Farm',
-          tabBarIcon: tabIcon(
-            'text.justify.left',
-            'format-list-bulleted',
-          ),
+          tabBarIcon: tabIcon('text.justify.left', 'format-list-bulleted'),
         }}
       />
 
@@ -113,10 +99,7 @@ const TabsNavigator = () => {
         component={AccountStackScreen}
         options={{
           title: 'Profile',
-          tabBarIcon: tabIcon(
-            'person.crop.circle',
-            'account-circle',
-          ),
+          tabBarIcon: tabIcon('person.crop.circle', 'account-circle'),
         }}
       />
     </Tabs.Navigator>

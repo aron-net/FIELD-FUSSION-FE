@@ -18,8 +18,7 @@
     "format:check": "prettier . --check"
   },
   "dependencies": {
-    "babel-plugin-react-compiler": "^1.0.0",
-    "mprocs": "^0.9.6"
+    "babel-plugin-react-compiler": "^1.0.0"
   },
   "devDependencies": {
     "@prettier/plugin-oxc": "^0.2.2",
