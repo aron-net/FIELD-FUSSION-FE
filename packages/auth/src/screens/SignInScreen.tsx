@@ -11,16 +11,20 @@ import {
   ScrollView,
   StatusBar,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
 
 // import Svg, { Circle } from 'react-native-svg';
 
 import {useAuth} from '../contexts/AuthContext';
-
-const API_AUTH_URL = 'http://10.0.2.2:5000/api/auth/login';
+import {
+  colors as appColors,
+  LocalizedText as Text,
+  LocalizedTextInput as TextInput,
+  type NativeTextInputRef,
+  useAppLanguage,
+} from 'super-app-showcase-sdk';
+import {login} from '../services/AuthApi';
 
 type SignInScreenProps = {
   onRegister?: () => void;
@@ -28,28 +32,29 @@ type SignInScreenProps = {
 };
 
 const COLORS = {
-  primary: '#163D31',
-  primaryDark: '#0E2D24',
-  green: '#2D8A51',
-  greenLight: '#E8F4EA',
-  amber: '#F5B335',
-  background: '#F5F7F1',
-  surface: '#FFFFFF',
-  text: '#17352A',
-  textSecondary: '#71867A',
-  textMuted: '#96A49C',
-  border: '#D8E3DA',
-  borderFocused: '#2D8A51',
-  error: '#B42318',
-  errorBackground: '#FEF3F2',
-  errorBorder: '#FECACA',
-  white: '#FFFFFF',
+  primary: appColors.primary,
+  primaryDark: appColors.primaryDark,
+  green: appColors.primaryLight,
+  greenLight: appColors.primarySoft,
+  amber: appColors.warning,
+  background: appColors.background,
+  surface: appColors.surface,
+  text: appColors.text,
+  textSecondary: appColors.secondaryText,
+  textMuted: appColors.mutedText,
+  border: appColors.border,
+  borderFocused: appColors.primaryLight,
+  error: appColors.error,
+  errorBackground: appColors.errorSoft,
+  errorBorder: appColors.errorBorder,
+  white: appColors.white,
 };
 
 const SignInScreen = ({onRegister, onForgotPin}: SignInScreenProps) => {
   const {signIn} = useAuth();
 
-  const pinInputRef = useRef<TextInput>(null);
+  const pinInputRef = useRef<NativeTextInputRef>(null);
+  const {t} = useAppLanguage();
 
   const [phoneNumber, setPhoneNumber] = useState('');
 
@@ -103,7 +108,9 @@ const SignInScreen = ({onRegister, onForgotPin}: SignInScreenProps) => {
 
   const validate = () => {
     if (!phoneIsValid) {
-      setError('Enter a valid Uganda mobile number, for example 700 123 456.');
+      setError(
+        t('Enter a valid Uganda mobile number, for example 700 123 456.'),
+      );
 
       setPhoneTouched(true);
 
@@ -111,7 +118,7 @@ const SignInScreen = ({onRegister, onForgotPin}: SignInScreenProps) => {
     }
 
     if (!pinIsValid) {
-      setError('Enter your 4-digit PIN to continue.');
+      setError(t('Enter your 4-digit PIN to continue.'));
 
       setPinTouched(true);
 
@@ -133,52 +140,24 @@ const SignInScreen = ({onRegister, onForgotPin}: SignInScreenProps) => {
     setLoading(true);
 
     try {
-      const response = await fetch(API_AUTH_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          phoneNumber: `+256${cleanPhoneNumber}`,
-          pin: cleanPin,
-        }),
-      });
-
-      let data: any = null;
-
-      try {
-        data = await response.json();
-      } catch {
-        data = null;
-      }
-
-      if (!response.ok) {
-        throw new Error(
-          data?.message ||
-            'We could not sign you in. Please check your phone number and PIN.',
-        );
-      }
-
-      if (!data?.success || !data?.data?.token) {
-        throw new Error(
-          data?.message ||
-            'Login was not accepted. Please check your phone number and PIN.',
-        );
-      }
-
-      await signIn(data.data.token, data.data.user);
+      const session = await login(`+256${cleanPhoneNumber}`, cleanPin);
+      await signIn(session.token, session.user);
     } catch (loginError) {
       console.error('EzyFarm login error:', loginError);
 
       if (loginError instanceof TypeError) {
         setError(
-          'Unable to connect to EzyFarm. Check your internet connection and try again.',
+          t(
+            'Unable to connect to EzyFarm. Check your internet connection and try again.',
+          ),
         );
       } else {
         setError(
-          loginError instanceof Error
-            ? loginError.message
-            : 'Something went wrong. Please try again.',
+          t(
+            loginError instanceof Error
+              ? loginError.message
+              : 'Something went wrong. Please try again.',
+          ),
         );
       }
     } finally {
@@ -187,9 +166,7 @@ const SignInScreen = ({onRegister, onForgotPin}: SignInScreenProps) => {
   };
 
   const handleForgotPin = () => {
-    setError(
-      'PIN recovery will be available soon. Please contact your EzyFarm administrator for assistance.',
-    );
+    setError('');
     onForgotPin?.();
   };
 
@@ -445,8 +422,9 @@ const SignInScreen = ({onRegister, onForgotPin}: SignInScreenProps) => {
                   </Text>
 
                   <Text style={styles.securityText}>
-                    Your authenticated session is securely stored on this
-                    device.
+                    {Platform.OS === 'web'
+                      ? 'This browser session ends when you reload or close the page.'
+                      : 'Your authenticated session is securely stored on this device.'}
                   </Text>
                 </View>
               </View>

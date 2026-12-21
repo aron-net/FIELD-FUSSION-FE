@@ -11,32 +11,36 @@ import {
   ScrollView,
   StatusBar,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
 
-import {useAuth} from '../contexts/AuthContext';
+import {
+  LocalizedText as Text,
+  LocalizedTextInput as TextInput,
+  type NativeTextInputRef,
+} from 'super-app-showcase-sdk';
 
-const API_REGISTER_URL = 'http://10.0.2.2:5000/api/auth/register';
+import {useAuth} from '../contexts/AuthContext';
+import {colors as appColors} from 'super-app-showcase-sdk';
+import {register} from '../services/AuthApi';
 
 const COLORS = {
-  primary: '#163D31',
-  primaryDark: '#0E2D24',
-  green: '#2D8A51',
-  greenLight: '#E8F4EA',
-  amber: '#F5B335',
-  background: '#F5F7F1',
-  surface: '#FFFFFF',
-  text: '#17352A',
-  textSecondary: '#71867A',
-  textMuted: '#96A49C',
-  border: '#D8E3DA',
-  borderFocused: '#2D8A51',
-  error: '#B42318',
-  errorBackground: '#FEF3F2',
-  errorBorder: '#FECACA',
-  white: '#FFFFFF',
+  primary: appColors.primary,
+  primaryDark: appColors.primaryDark,
+  green: appColors.primaryLight,
+  greenLight: appColors.primarySoft,
+  amber: appColors.warning,
+  background: appColors.background,
+  surface: appColors.surface,
+  text: appColors.text,
+  textSecondary: appColors.secondaryText,
+  textMuted: appColors.mutedText,
+  border: appColors.border,
+  borderFocused: appColors.primaryLight,
+  error: appColors.error,
+  errorBackground: appColors.errorSoft,
+  errorBorder: appColors.errorBorder,
+  white: appColors.white,
 };
 
 type RegisterScreenProps = {
@@ -46,9 +50,9 @@ type RegisterScreenProps = {
 const RegisterScreen = ({onBackToSignIn}: RegisterScreenProps) => {
   const {signUp} = useAuth();
 
-  const pinInputRef = useRef<TextInput>(null);
+  const pinInputRef = useRef<NativeTextInputRef>(null);
 
-  const confirmPinInputRef = useRef<TextInput>(null);
+  const confirmPinInputRef = useRef<NativeTextInputRef>(null);
 
   const [firstName, setFirstName] = useState('');
 
@@ -156,46 +160,14 @@ const RegisterScreen = ({onBackToSignIn}: RegisterScreenProps) => {
     setLoading(true);
 
     try {
-      const response = await fetch(API_REGISTER_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-
-        body: JSON.stringify({
-          phoneNumber: `+256${cleanPhoneNumber}`,
-          pin: cleanPin,
-          firstName: firstName.trim(),
-          lastName: lastName.trim(),
-
-          // Send empty string when
-          // user leaves email empty.
-          email: cleanEmail,
-        }),
+      const session = await register({
+        phoneNumber: `+256${cleanPhoneNumber}`,
+        pin: cleanPin,
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email: cleanEmail,
       });
-
-      let data: any = null;
-
-      try {
-        data = await response.json();
-      } catch {
-        data = null;
-      }
-
-      if (!response.ok) {
-        throw new Error(
-          data?.message ||
-            'We could not create your account. Please try again.',
-        );
-      }
-
-      if (!data?.success || !data?.data?.token) {
-        throw new Error(
-          data?.message || 'Your account was not created. Please try again.',
-        );
-      }
-
-      await signUp(data.data.token, data.data.user);
+      await signUp(session.token, session.user);
     } catch (registrationError) {
       console.error('EzyFarm registration error:', registrationError);
 
@@ -223,7 +195,10 @@ const RegisterScreen = ({onBackToSignIn}: RegisterScreenProps) => {
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            Platform.OS === 'web' && styles.webScrollContent,
+          ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
           <View style={styles.header}>
@@ -536,6 +511,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 24,
     paddingBottom: 40,
+  },
+  webScrollContent: {
+    alignSelf: 'center',
+    maxWidth: 560,
+    width: '100%',
   },
 
   header: {

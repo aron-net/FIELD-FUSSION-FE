@@ -3,6 +3,7 @@ import React from 'react';
 interface CreateAuthProviderMockProps {
   isSignout?: boolean;
   isLoading?: boolean;
+  isSessionUnverified?: boolean;
 }
 
 type AuthProviderMockProps = {
@@ -14,15 +15,27 @@ type AuthProviderMockProps = {
 export const createAuthProviderMock = ({
   isSignout = false,
   isLoading = false,
+  isSessionUnverified = false,
 }: CreateAuthProviderMockProps) => {
   return ({
     children,
   }: {
-    children: ({
-      isSignout,
-      isLoading,
-    }: AuthProviderMockProps) => React.ReactNode;
+    children: (
+      state: AuthProviderMockProps & {
+        isSessionUnverified: boolean;
+        retrySessionRestore: () => Promise<void>;
+      },
+    ) => React.ReactNode;
   }) => {
-    return <>{children({isSignout, isLoading})}</>;
+    return (
+      <>
+        {children({
+          isSignout,
+          isLoading,
+          isSessionUnverified,
+          retrySessionRestore: async () => {},
+        })}
+      </>
+    );
   };
 };

@@ -1,5 +1,6 @@
 import React, {FC} from 'react';
-import {ActivityIndicator, StyleSheet, Text, View} from 'react-native';
+import {ActivityIndicator, StyleSheet, View} from 'react-native';
+import {LocalizedText as Text} from 'super-app-showcase-sdk';
 import {colors} from '../theme';
 
 type Props = {

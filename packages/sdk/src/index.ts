@@ -10,5 +10,13 @@ export {ASSETS, ASSET_MAP, KRAKEN_PAIR_TO_SYMBOL} from './constants';
 export type {Asset, AssetSymbol, PriceUpdate, PriceMap} from './types';
 export {formatPrice, formatValue} from './utils/formatPrice';
 export {getAssetIconUri} from './utils/assetIcon';
-export {colors} from './theme';
+export {colors, radii, spacing, theme} from './theme';
 export {default as ConnectionBanner} from './components/ConnectionBanner';
+export {
+  AppLanguageContext,
+  LocalizedText,
+  LocalizedTextInput,
+  translateText,
+  useAppLanguage,
+} from './localization';
+export type {AppLanguage, NativeTextInputRef} from './localization';
