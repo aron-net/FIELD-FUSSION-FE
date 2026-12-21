@@ -1,6 +1,11 @@
 declare module 'auth/AuthProvider' {
   import type React from 'react';
-  type AuthState = {isLoading: boolean; isSignout: boolean};
+  type AuthState = {
+    isLoading: boolean;
+    isSignout: boolean;
+    isSessionUnverified: boolean;
+    retrySessionRestore: () => Promise<void>;
+  };
   const AuthProvider: React.ComponentType<{
     children: (state: AuthState) => React.ReactNode;
   }>;

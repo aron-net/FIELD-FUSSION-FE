@@ -1,103 +1,40 @@
 # EzyFarm
 
-EzyFarm is an offline-first agricultural platform for farmers, buyers, and
-delivery partners. The goal is to bring farm management, crop intelligence,
-sales, marketplace workflows, and logistics into one application that remains
-useful when connectivity is limited.
+EzyFarm is a React Native agricultural app for farmers, buyers, and
+agribusinesses. It runs on Android and iOS and brings together farm mapping,
+crop and harvest records, activities, marketplace browsing, weather, and AI
+crop guidance.
 
-## Project Vision
+## Run the native app
 
-EzyFarm is being built as a React Native mobile app with a future PWA and
-backend. Farmers should be able to record farm activity, manage inventory,
-track sales, get weather and AI-assisted crop guidance, sell produce, and
-arrange transportation from one place.
+Requirements: Node.js 24.18 or newer and pnpm 11.20.0.
 
-The most important product requirement is offline-first operation:
-
-1. User actions are written to local storage immediately.
-2. The UI remains usable without an internet connection.
-3. Pending changes are placed in a synchronization queue.
-4. Changes are synchronized with the backend when connectivity returns.
-5. Idempotent client transaction IDs prevent duplicate sales, orders, and
-   deliveries during retries.
-
-## Planned Product Areas
-
-- Authentication with phone and PIN, including secure offline sign-in after a
-  device has been enrolled online.
-- Farm, field, crop, and activity management.
-- Inventory, supplies, sales, customers, and payments.
-- Weather, climate information, crop health support, and AI recommendations.
-- Marketplace listings, buyers, orders, and seller workflows.
-- Driver discovery, delivery assignments, and logistics tracking.
-- Local data storage, sync queues, retries, conflict handling, and migrations.
-
-AI results are decision-support information, not guaranteed diagnoses. Crop
-health analysis should encourage farmers to inspect their crops and seek expert
-confirmation when appropriate.
-
-## Current Repository
-
-The current implementation is the React Native foundation for EzyFarm:
-
-| Package         | Responsibility                                                                     |
-| --------------- | ---------------------------------------------------------------------------------- |
-| `packages/host` | Native application shell, navigation, authentication flow, and native dependencies |
-| `packages/auth` | Login, registration, PIN recovery, account, and authentication state               |
-| `packages/sdk`  | Shared theme, types, hooks, providers, and service utilities                       |
-
-The farm, inventory, marketplace, logistics, offline sync, and backend modules
-are planned product areas and are not yet implemented in this repository.
-
-## Requirements
-
-- Node.js 24.18 or newer
-- pnpm 11.20.0
-- Android Studio for Android development
-- Xcode and CocoaPods for iOS development on macOS
-
-Install dependencies:
-
-```bash
+```sh
 pnpm install
-```
-
-## Running the App
-
-Start the React Native development server:
-
-```bash
 pnpm start
 ```
 
-Run the Android app:
+`pnpm start` runs Metro for the React Native host. In a second terminal, launch
+the app with `pnpm run:android`, or `pnpm --filter host ios` on macOS. The host
+loads the native EzyFarm feature screens and also supports a PWA.
 
-```bash
-pnpm run:android
-```
+For browser setup and host-specific development details, see
+[packages/host/README.md](packages/host/README.md). The frontend's expected
+backend routes and request/response formats are documented in
+[docs/BACKEND_API_CONTRACT.md](docs/BACKEND_API_CONTRACT.md).
 
-Run the iOS app on macOS:
+Farm and crop records are stored locally where noted; server-backed farm,
+weather, and AI features require connectivity and backend configuration.
+Marketplace listings use the backend. The reference-price tab shows historical
+Uganda commodity-price observations from WFP via HDX; these are not live seller
+offers and do not cover every product or farm input. Checkout is not connected
+to payment. AI guidance is decision support, not a confirmed diagnosis.
 
-```bash
-pnpm --filter host ios
-```
+## Quality checks
 
-Install iOS native dependencies after adding or changing native packages:
-
-```bash
-pnpm --filter host pods
-```
-
-## Quality Checks
-
-```bash
+```sh
 pnpm lint
 pnpm test
 pnpm typecheck
 pnpm format:check
 ```
-
-## Development Branch
-
-Active development happens on the `development` branch. The `main` branch is
-reserved for stable project milestones.

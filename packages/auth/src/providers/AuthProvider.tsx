@@ -1,11 +1,16 @@
 import React from 'react';
 
+import {Platform} from 'react-native';
+
 import AuthService from '../services/AuthService';
+import {getCurrentUser, UserApiError} from '../services/UserApi';
 
 import {AuthContext} from '../contexts/AuthContext';
 
 enum ActionTypes {
   RESTORE_TOKEN = 'RESTORE_TOKEN',
+  RETRY_RESTORE = 'RETRY_RESTORE',
+  SESSION_UNVERIFIED = 'SESSION_UNVERIFIED',
   SIGN_IN = 'SIGN_IN',
   SIGN_OUT = 'SIGN_OUT',
 }
@@ -14,6 +19,12 @@ type Action =
   | {
       type: ActionTypes.RESTORE_TOKEN;
       payload: boolean;
+    }
+  | {
+      type: ActionTypes.RETRY_RESTORE;
+    }
+  | {
+      type: ActionTypes.SESSION_UNVERIFIED;
     }
   | {
       type: ActionTypes.SIGN_IN;
@@ -25,6 +36,11 @@ type Action =
 type State = {
   isLoading: boolean;
   isSignout: boolean;
+  isSessionUnverified: boolean;
+};
+
+export type AuthProviderRenderData = State & {
+  retrySessionRestore: () => Promise<void>;
 };
 
 const reducer = (prevState: State, action: Action): State => {
@@ -34,18 +50,39 @@ const reducer = (prevState: State, action: Action): State => {
         ...prevState,
         isSignout: action.payload,
         isLoading: false,
+        isSessionUnverified: false,
+      };
+
+    case ActionTypes.RETRY_RESTORE:
+      return {
+        ...prevState,
+        isLoading: true,
+        isSignout: false,
+        isSessionUnverified: false,
+      };
+
+    case ActionTypes.SESSION_UNVERIFIED:
+      return {
+        ...prevState,
+        isLoading: false,
+        isSignout: false,
+        isSessionUnverified: true,
       };
 
     case ActionTypes.SIGN_IN:
       return {
         ...prevState,
+        isLoading: false,
         isSignout: false,
+        isSessionUnverified: false,
       };
 
     case ActionTypes.SIGN_OUT:
       return {
         ...prevState,
+        isLoading: false,
         isSignout: true,
+        isSessionUnverified: false,
       };
 
     default:
@@ -56,21 +93,19 @@ const reducer = (prevState: State, action: Action): State => {
 const AuthProvider = ({
   children,
 }: {
-  children: (data: State) => React.ReactNode;
+  children: (data: AuthProviderRenderData) => React.ReactNode;
 }) => {
   const [state, dispatch] = React.useReducer(reducer, {
     isLoading: true,
     isSignout: false,
+    isSessionUnverified: false,
   });
+  const restoreInProgress = React.useRef<Promise<void> | null>(null);
 
   const authContext = React.useMemo(
     () => ({
       signIn: async (token: string, user?: unknown) => {
-        await AuthService.shared.setCredentials(token);
-
-        if (user) {
-          await AuthService.shared.setUser(user);
-        }
+        await AuthService.shared.setSession(token, user);
 
         dispatch({
           type: ActionTypes.SIGN_IN,
@@ -86,11 +121,7 @@ const AuthProvider = ({
       },
 
       signUp: async (token: string, user?: unknown) => {
-        await AuthService.shared.setCredentials(token);
-
-        if (user) {
-          await AuthService.shared.setUser(user);
-        }
+        await AuthService.shared.setSession(token, user);
 
         dispatch({
           type: ActionTypes.SIGN_IN,
@@ -100,31 +131,89 @@ const AuthProvider = ({
     [],
   );
 
-  React.useEffect(() => {
-    const restoreSession = async () => {
+  const retrySessionRestore = React.useCallback(() => {
+    if (restoreInProgress.current) {
+      return restoreInProgress.current;
+    }
+
+    dispatch({type: ActionTypes.RETRY_RESTORE});
+    const restorePromise = (async () => {
       try {
         const userToken = await AuthService.shared.getCredentials();
 
+        if (!userToken) {
+          dispatch({
+            type: ActionTypes.RESTORE_TOKEN,
+            payload: true,
+          });
+          return;
+        }
+
+        if (Platform.OS !== 'web') {
+          dispatch({
+            type: ActionTypes.RESTORE_TOKEN,
+            payload: false,
+          });
+          return;
+        }
+
+        try {
+          await getCurrentUser();
+        } catch (error) {
+          if (
+            error instanceof UserApiError &&
+            (error.status === 401 || error.status === 403)
+          ) {
+            try {
+              await AuthService.shared.removeCredentials();
+            } catch {
+              dispatch({type: ActionTypes.SESSION_UNVERIFIED});
+              return;
+            }
+
+            dispatch({
+              type: ActionTypes.RESTORE_TOKEN,
+              payload: true,
+            });
+            return;
+          }
+
+          dispatch({type: ActionTypes.SESSION_UNVERIFIED});
+          return;
+        }
+
         dispatch({
           type: ActionTypes.RESTORE_TOKEN,
-          payload: !userToken,
+          payload: false,
         });
       } catch (error) {
-        console.error('Failed to restore EzyFarm session:', error);
+        if (Platform.OS === 'web') {
+          dispatch({type: ActionTypes.SESSION_UNVERIFIED});
+        } else {
+          console.error('Failed to restore EzyFarm session:', error);
+          dispatch({type: ActionTypes.RESTORE_TOKEN, payload: true});
+        }
+      }
+    })();
 
-        dispatch({
-          type: ActionTypes.RESTORE_TOKEN,
-          payload: true,
-        });
+    restoreInProgress.current = restorePromise;
+    const clearRestorePromise = () => {
+      if (restoreInProgress.current === restorePromise) {
+        restoreInProgress.current = null;
       }
     };
+    void restorePromise.then(clearRestorePromise, clearRestorePromise);
 
-    restoreSession();
+    return restorePromise;
   }, []);
+
+  React.useEffect(() => {
+    void retrySessionRestore();
+  }, [retrySessionRestore]);
 
   return (
     <AuthContext.Provider value={authContext}>
-      {children(state)}
+      {children({...state, retrySessionRestore})}
     </AuthContext.Provider>
   );
 };

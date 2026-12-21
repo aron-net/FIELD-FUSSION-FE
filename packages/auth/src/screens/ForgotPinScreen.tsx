@@ -11,30 +11,37 @@ import {
   ScrollView,
   StatusBar,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
-
-const API_BASE_URL = 'http://10.0.2.2:5000/api/auth';
+import {
+  colors as appColors,
+  LocalizedText as Text,
+  LocalizedTextInput as TextInput,
+  type NativeTextInputRef,
+} from 'super-app-showcase-sdk';
+import {
+  requestPinReset,
+  resetPin,
+  verifyForgotPinOtp,
+} from '../services/AuthApi';
 
 const COLORS = {
-  primary: '#163D31',
-  primaryDark: '#0E2D24',
-  green: '#2D8A51',
-  greenLight: '#E8F4EA',
-  amber: '#F5B335',
-  background: '#F5F7F1',
-  surface: '#FFFFFF',
-  text: '#17352A',
-  textSecondary: '#71867A',
-  textMuted: '#96A49C',
-  border: '#D8E3DA',
-  borderFocused: '#2D8A51',
-  error: '#B42318',
-  errorBackground: '#FEF3F2',
-  errorBorder: '#FECACA',
-  white: '#FFFFFF',
+  primary: appColors.primary,
+  primaryDark: appColors.primaryDark,
+  green: appColors.primaryLight,
+  greenLight: appColors.primarySoft,
+  amber: appColors.warning,
+  background: appColors.background,
+  surface: appColors.surface,
+  text: appColors.text,
+  textSecondary: appColors.secondaryText,
+  textMuted: appColors.mutedText,
+  border: appColors.border,
+  borderFocused: appColors.primaryLight,
+  error: appColors.error,
+  errorBackground: appColors.errorSoft,
+  errorBorder: appColors.errorBorder,
+  white: appColors.white,
 };
 
 type ForgotPinScreenProps = {
@@ -56,10 +63,10 @@ const ForgotPinScreen = ({onBackToLogin}: ForgotPinScreenProps) => {
 
   const [resendSeconds, setResendSeconds] = useState(0);
 
-  const phoneInputRef = useRef<TextInput>(null);
-  const otpInputRef = useRef<TextInput>(null);
-  const pinInputRef = useRef<TextInput>(null);
-  const confirmPinInputRef = useRef<TextInput>(null);
+  const phoneInputRef = useRef<NativeTextInputRef>(null);
+  const otpInputRef = useRef<NativeTextInputRef>(null);
+  const pinInputRef = useRef<NativeTextInputRef>(null);
+  const confirmPinInputRef = useRef<NativeTextInputRef>(null);
 
   const cleanPhoneNumber = useMemo(
     () => phoneNumber.replace(/\D/g, ''),
@@ -145,31 +152,7 @@ const ForgotPinScreen = ({onBackToLogin}: ForgotPinScreenProps) => {
   };
 
   const sendForgotPinRequest = async () => {
-    const response = await fetch(`${API_BASE_URL}/forgot-pin`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        phoneNumber: `+256${cleanPhoneNumber}`,
-      }),
-    });
-
-    let data: any = null;
-
-    try {
-      data = await response.json();
-    } catch {
-      data = null;
-    }
-
-    if (!response.ok) {
-      throw new Error(data?.message || 'Unable to send OTP. Please try again.');
-    }
-
-    if (!data?.success) {
-      throw new Error(data?.message || 'Unable to send OTP. Please try again.');
-    }
+    await requestPinReset(`+256${cleanPhoneNumber}`);
   };
 
   const handleSendOtp = async () => {
@@ -218,32 +201,7 @@ const ForgotPinScreen = ({onBackToLogin}: ForgotPinScreenProps) => {
     setLoading(true);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/verify-forgot-pin-otp`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          phoneNumber: `+256${cleanPhoneNumber}`,
-          otp: cleanOtp,
-        }),
-      });
-
-      let data: any = null;
-
-      try {
-        data = await response.json();
-      } catch {
-        data = null;
-      }
-
-      if (!response.ok) {
-        throw new Error(data?.message || 'Unable to verify OTP.');
-      }
-
-      if (!data?.success) {
-        throw new Error(data?.message || 'Unable to verify OTP.');
-      }
+      await verifyForgotPinOtp(`+256${cleanPhoneNumber}`, cleanOtp);
 
       setStep('newPin');
 
@@ -310,32 +268,7 @@ const ForgotPinScreen = ({onBackToLogin}: ForgotPinScreenProps) => {
     setLoading(true);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/reset-pin`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          phoneNumber: `+256${cleanPhoneNumber}`,
-          newPin: cleanNewPin,
-        }),
-      });
-
-      let data: any = null;
-
-      try {
-        data = await response.json();
-      } catch {
-        data = null;
-      }
-
-      if (!response.ok) {
-        throw new Error(data?.message || 'Unable to reset your PIN.');
-      }
-
-      if (!data?.success) {
-        throw new Error(data?.message || 'Unable to reset your PIN.');
-      }
+      await resetPin(`+256${cleanPhoneNumber}`, cleanNewPin);
 
       setStep('success');
     } catch (resetError) {

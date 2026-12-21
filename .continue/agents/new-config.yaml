@@ -1,0 +1,25 @@
+name: EzyFarm Continue Config
+version: 1.0.0
+schema: v1
+
+models:
+  - name: Gemini 2.5 Flash
+    provider: google
+    model: gemini-2.5-flash
+    apiKey: ${GEMINI_API_KEY}
+    roles:
+      - chat
+      - edit
+      - apply
+      - autocomplete
+
+  - name: Ollama Qwen 2.5 Coder
+    provider: ollama
+    model: qwen2.5-coder:7b
+    apiBase: http://localhost:11434
+    capabilities: []
+    roles:
+      - chat
+      - edit
+      - apply
+      - autocomplete

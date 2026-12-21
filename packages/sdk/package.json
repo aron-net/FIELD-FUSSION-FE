@@ -28,12 +28,14 @@
     "@types/react": "catalog:",
     "react": "catalog:",
     "react-native": "catalog:",
+    "react-native-paper": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {
     "react": "catalog:peer",
     "react-native": "catalog:peer",
-    "react-native-reanimated": "catalog:peer"
+    "react-native-reanimated": "catalog:peer",
+    "react-native-paper": "catalog:peer"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",

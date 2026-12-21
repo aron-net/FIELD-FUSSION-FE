@@ -289,7 +289,7 @@
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.callstack.superappshowcase.hostapp;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ezyfarm.mobile;
 				PRODUCT_NAME = host;
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -323,7 +323,7 @@
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.callstack.superappshowcase.hostapp;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ezyfarm.mobile;
 				PRODUCT_NAME = host;
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
