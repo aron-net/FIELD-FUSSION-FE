@@ -1,37 +1,32 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 
 import {
   ActivityIndicator,
+  Linking,
+  Platform,
   Pressable,
   RefreshControl,
   SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import {LocalizedText as Text} from 'super-app-showcase-sdk';
 
 import {useNavigation} from '@react-navigation/native';
 
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
-import type {
-  NativeStackNavigationProp,
-} from '@react-navigation/native-stack';
+import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 
 import NetworkService from 'auth/src/services/NetworkService';
 
+import {getFarmDeviceLocation} from '../services/farmLocation';
 import WeatherStorageService from '../services/WeatherStorageService';
 
-import type {
-  HomeStackParamList,
-} from '../navigation/TabsNavigator';
+import type {HomeStackParamList} from '../navigation/TabsNavigator';
+import {colors as appColors} from '../theme';
 
 import {
   getWeather,
@@ -40,59 +35,35 @@ import {
   WeatherHourly,
 } from '../services/weatherApi';
 
-const colors = {
-  background: '#F5F7F1',
-  surface: '#FFFDF7',
-  primary: '#163D31',
-  primarySoft: '#E8F3EC',
-  navigationBackground: '#163D31',
-  onBackground: '#17231D',
-  secondary: '#6B766F',
-};
+const colors = appColors;
 
 const WeatherScreen = () => {
   const insets = useSafeAreaInsets();
   const navigation =
-    useNavigation<
-      NativeStackNavigationProp<HomeStackParamList>
-    >();
+    useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
 
   const handleBack = useCallback(() => {
     navigation.popToTop();
-    navigation
-      .getParent()
-      ?.navigate('Home' as never);
+    navigation.getParent()?.navigate('Home' as never);
   }, [navigation]);
 
-  const [currentWeather, setCurrentWeather] =
-    useState<WeatherCurrent | null>(null);
+  const [currentWeather, setCurrentWeather] = useState<WeatherCurrent | null>(
+    null,
+  );
 
-  const [dailyWeather, setDailyWeather] =
-    useState<WeatherDaily[]>([]);
+  const [dailyWeather, setDailyWeather] = useState<WeatherDaily[]>([]);
 
-  const [hourlyWeather, setHourlyWeather] =
-    useState<WeatherHourly[]>([]);
+  const [hourlyWeather, setHourlyWeather] = useState<WeatherHourly[]>([]);
 
-  const [loading, setLoading] =
-    useState(true);
+  const [loading, setLoading] = useState(true);
 
-  const [refreshing, setRefreshing] =
-    useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const [offline, setOffline] =
-    useState(false);
+  const [offline, setOffline] = useState(false);
 
-  const [error, setError] =
-    useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  /*
-   * TEMPORARY LOCATION
-   *
-   * We will replace this with the device's
-   * actual GPS location in the next step.
-   */
-  const WEATHER_LATITUDE = 1.3708259;
-  const WEATHER_LONGITUDE = 32.300392;
+  const [locationUnavailable, setLocationUnavailable] = useState(false);
 
   /*
    * ---------------------------------------
@@ -100,181 +71,132 @@ const WeatherScreen = () => {
    * ---------------------------------------
    */
 
-  const weatherDescription = useCallback(
-    (code?: number) => {
-      if (code === undefined || code === null) {
-        return 'Weather';
-      }
+  const weatherDescription = useCallback((code?: number) => {
+    if (code === undefined || code === null) {
+      return 'Weather';
+    }
 
-      if (code === 0) return 'Clear sky';
+    if (code === 0) return 'Clear sky';
 
-      if ([1, 2, 3].includes(code)) {
-        return 'Partly cloudy';
-      }
+    if ([1, 2, 3].includes(code)) {
+      return 'Partly cloudy';
+    }
 
-      if ([45, 48].includes(code)) {
-        return 'Foggy';
-      }
+    if ([45, 48].includes(code)) {
+      return 'Foggy';
+    }
 
-      if (
-        [51, 53, 55, 56, 57].includes(code)
-      ) {
-        return 'Drizzle';
-      }
+    if ([51, 53, 55, 56, 57].includes(code)) {
+      return 'Drizzle';
+    }
 
-      if (
-        [61, 63, 65, 66, 67].includes(code)
-      ) {
-        return 'Rain';
-      }
+    if ([61, 63, 65, 66, 67].includes(code)) {
+      return 'Rain';
+    }
 
-      if (
-        [71, 73, 75, 77].includes(code)
-      ) {
-        return 'Snow';
-      }
+    if ([71, 73, 75, 77].includes(code)) {
+      return 'Snow';
+    }
 
-      if (
-        [80, 81, 82].includes(code)
-      ) {
-        return 'Rain showers';
-      }
+    if ([80, 81, 82].includes(code)) {
+      return 'Rain showers';
+    }
 
-      if (
-        [95, 96, 99].includes(code)
-      ) {
-        return 'Thunderstorm';
-      }
+    if ([95, 96, 99].includes(code)) {
+      return 'Thunderstorm';
+    }
 
-      return 'Variable weather';
-    },
-    [],
-  );
+    return 'Variable weather';
+  }, []);
 
-  const weatherSymbol = useCallback(
-    (code?: number) => {
-      if (code === undefined || code === null) {
-        return '🌤️';
-      }
-
-      if (code === 0) return '☀️';
-
-      if ([1, 2].includes(code)) {
-        return '🌤️';
-      }
-
-      if (code === 3) {
-        return '☁️';
-      }
-
-      if ([45, 48].includes(code)) {
-        return '🌫️';
-      }
-
-      if (
-        [51, 53, 55, 56, 57].includes(code)
-      ) {
-        return '🌦️';
-      }
-
-      if (
-        [61, 63, 65, 66, 67].includes(code)
-      ) {
-        return '🌧️';
-      }
-
-      if (
-        [80, 81, 82].includes(code)
-      ) {
-        return '🌦️';
-      }
-
-      if (
-        [95, 96, 99].includes(code)
-      ) {
-        return '⛈️';
-      }
-
+  const weatherSymbol = useCallback((code?: number) => {
+    if (code === undefined || code === null) {
       return '🌤️';
-    },
-    [],
-  );
+    }
 
-  const formatHour = useCallback(
-    (time?: string) => {
-      if (!time) {
-        return '--';
-      }
+    if (code === 0) return '☀️';
 
-      const date = new Date(time);
+    if ([1, 2].includes(code)) {
+      return '🌤️';
+    }
 
-      return date.toLocaleTimeString([], {
-        hour: 'numeric',
-        minute: '2-digit',
-      });
-    },
-    [],
-  );
+    if (code === 3) {
+      return '☁️';
+    }
 
-  const formatDay = useCallback(
-    (time?: string) => {
-      if (!time) {
-        return '--';
-      }
+    if ([45, 48].includes(code)) {
+      return '🌫️';
+    }
 
-      const date = new Date(time);
+    if ([51, 53, 55, 56, 57].includes(code)) {
+      return '🌦️';
+    }
 
-      return date.toLocaleDateString([], {
-        weekday: 'short',
-      });
-    },
-    [],
-  );
+    if ([61, 63, 65, 66, 67].includes(code)) {
+      return '🌧️';
+    }
 
-  const formatDate = useCallback(
-    (time?: string) => {
-      if (!time) {
-        return '--';
-      }
+    if ([80, 81, 82].includes(code)) {
+      return '🌦️';
+    }
 
-      const date = new Date(time);
+    if ([95, 96, 99].includes(code)) {
+      return '⛈️';
+    }
 
-      return date.toLocaleDateString([], {
-        weekday: 'long',
-        month: 'short',
-        day: 'numeric',
-      });
-    },
-    [],
-  );
+    return '🌤️';
+  }, []);
 
-  const getWindDirection = useCallback(
-    (degrees?: number) => {
-      if (
-        degrees === undefined ||
-        degrees === null
-      ) {
-        return '--';
-      }
+  const formatHour = useCallback((time?: string) => {
+    if (!time) {
+      return '--';
+    }
 
-      const directions = [
-        'N',
-        'NE',
-        'E',
-        'SE',
-        'S',
-        'SW',
-        'W',
-        'NW',
-      ];
+    const date = new Date(time);
 
-      const index =
-        Math.round(degrees / 45) % 8;
+    return date.toLocaleTimeString([], {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  }, []);
 
-      return directions[index];
-    },
-    [],
-  );
+  const formatDay = useCallback((time?: string) => {
+    if (!time) {
+      return '--';
+    }
+
+    const date = new Date(time);
+
+    return date.toLocaleDateString([], {
+      weekday: 'short',
+    });
+  }, []);
+
+  const formatDate = useCallback((time?: string) => {
+    if (!time) {
+      return '--';
+    }
+
+    const date = new Date(time);
+
+    return date.toLocaleDateString([], {
+      weekday: 'long',
+      month: 'short',
+      day: 'numeric',
+    });
+  }, []);
+
+  const getWindDirection = useCallback((degrees?: number) => {
+    if (degrees === undefined || degrees === null) {
+      return '--';
+    }
+
+    const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+
+    const index = Math.round(degrees / 45) % 8;
+
+    return directions[index];
+  }, []);
 
   /*
    * ---------------------------------------
@@ -282,32 +204,23 @@ const WeatherScreen = () => {
    * ---------------------------------------
    */
 
-  const applyWeather = useCallback(
-    (data: any) => {
-      if (!data) {
-        return;
-      }
+  const applyWeather = useCallback((data: any) => {
+    if (!data) {
+      return;
+    }
 
-      /*
-       * Adjust these property names only if
-       * your existing weatherService returns
-       * different names.
-       */
+    /*
+     * Adjust these property names only if
+     * your existing weatherService returns
+     * different names.
+     */
 
-      setCurrentWeather(
-        data.current ?? data.currentWeather ?? null,
-      );
+    setCurrentWeather(data.current ?? data.currentWeather ?? null);
 
-      setDailyWeather(
-        data.daily ?? data.dailyWeather ?? [],
-      );
+    setDailyWeather(data.daily ?? data.dailyWeather ?? []);
 
-      setHourlyWeather(
-        data.hourly ?? data.hourlyWeather ?? [],
-      );
-    },
-    [],
-  );
+    setHourlyWeather(data.hourly ?? data.hourlyWeather ?? []);
+  }, []);
 
   /*
    * ---------------------------------------
@@ -324,14 +237,32 @@ const WeatherScreen = () => {
           setLoading(true);
         }
 
+        let location: {latitude: number; longitude: number};
+        try {
+          location = await getFarmDeviceLocation();
+          setLocationUnavailable(false);
+        } catch (locationError) {
+          console.warn(
+            '[WeatherScreen] Unable to get device location:',
+            locationError,
+          );
+          setLocationUnavailable(true);
+          setError(
+            locationError instanceof Error &&
+              locationError.message === 'Location permission was denied.'
+              ? 'Allow EzyFarm to access your location to get local weather.'
+              : 'Turn on Location on your device and allow EzyFarm to access it to get local weather.',
+          );
+          return;
+        }
+
         /*
          * STEP 1
          * Load cached weather first.
          */
 
         try {
-          const cached =
-            await WeatherStorageService.shared.getWeather();
+          const cached = await WeatherStorageService.shared.getWeather();
 
           if (cached) {
             applyWeather(cached.weather);
@@ -345,8 +276,7 @@ const WeatherScreen = () => {
          * Check network.
          */
 
-        const isOnline =
-          await NetworkService.shared.isOnline();
+        const isOnline = await NetworkService.shared.isOnline();
 
         if (!isOnline) {
           setOffline(true);
@@ -360,11 +290,10 @@ const WeatherScreen = () => {
          * Get fresh weather.
          */
 
-        const freshWeather =
-          await getWeather(
-            WEATHER_LATITUDE,
-            WEATHER_LONGITUDE,
-          );
+        const freshWeather = await getWeather(
+          location.latitude,
+          location.longitude,
+        );
 
         applyWeather(freshWeather.data);
 
@@ -374,21 +303,14 @@ const WeatherScreen = () => {
          */
 
         try {
-          await WeatherStorageService.shared.saveWeather(
-            freshWeather,
-          );
+          await WeatherStorageService.shared.saveWeather(freshWeather);
         } catch {
           // Cache failure should not break UI.
         }
       } catch (err) {
-        console.error(
-          'WeatherScreen load error:',
-          err,
-        );
+        console.error('WeatherScreen load error:', err);
 
-        setError(
-          'Unable to load weather information.',
-        );
+        setError('Unable to load weather information.');
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -420,10 +342,7 @@ const WeatherScreen = () => {
 
   const today = dailyWeather[0];
 
-  const nextHours = useMemo(
-    () => hourlyWeather.slice(0, 12),
-    [hourlyWeather],
-  );
+  const nextHours = useMemo(() => hourlyWeather.slice(0, 12), [hourlyWeather]);
 
   const rainProbability = useMemo(() => {
     if (!nextHours.length) {
@@ -431,22 +350,13 @@ const WeatherScreen = () => {
     }
 
     return Math.max(
-      ...nextHours.map(
-        hour =>
-          Number(
-            hour.precipitationProbability ?? 0,
-          ),
-      ),
+      ...nextHours.map(hour => Number(hour.precipitationProbability ?? 0)),
     );
   }, [nextHours]);
 
   const rainAmount = useMemo(() => {
     return nextHours.reduce(
-      (total, hour) =>
-        total +
-        Number(
-          hour.precipitation ?? 0,
-        ),
+      (total, hour) => total + Number(hour.precipitation ?? 0),
       0,
     );
   }, [nextHours]);
@@ -456,17 +366,10 @@ const WeatherScreen = () => {
       return 0;
     }
 
-    return Math.max(
-      ...nextHours.map(
-        hour =>
-          Number(hour.windGusts ?? 0),
-      ),
-    );
+    return Math.max(...nextHours.map(hour => Number(hour.windGusts ?? 0)));
   }, [nextHours]);
 
-  const et0 = Number(
-    today?.et0 ?? today?.evapotranspiration ?? 0,
-  );
+  const et0 = Number(today?.et0 ?? today?.evapotranspiration ?? 0);
 
   /*
    * ---------------------------------------
@@ -508,11 +411,7 @@ const WeatherScreen = () => {
       message:
         'Weather conditions look relatively settled for normal farm activities.',
     };
-  }, [
-    rainProbability,
-    maxGusts,
-    et0,
-  ]);
+  }, [rainProbability, maxGusts, et0]);
 
   /*
    * ---------------------------------------
@@ -522,13 +421,9 @@ const WeatherScreen = () => {
 
   const planningHour = useMemo(() => {
     return nextHours.find(hour => {
-      const rain =
-        Number(
-          hour.precipitationProbability ?? 0,
-        );
+      const rain = Number(hour.precipitationProbability ?? 0);
 
-      const wind =
-        Number(hour.windSpeed ?? 0);
+      const wind = Number(hour.windSpeed ?? 0);
 
       return rain < 40 && wind < 20;
     });
@@ -540,10 +435,7 @@ const WeatherScreen = () => {
    * ---------------------------------------
    */
 
-  if (
-    loading &&
-    !currentWeather
-  ) {
+  if (loading && !currentWeather) {
     return (
       <SafeAreaView style={styles.safeArea}>
         <StatusBar
@@ -552,13 +444,10 @@ const WeatherScreen = () => {
         />
 
         <View style={styles.loadingContainer}>
-          <ActivityIndicator
-            size="large"
-            color={colors.primary}
-          />
+          <ActivityIndicator size="large" color={colors.primary} />
 
           <Text style={styles.loadingText}>
-            Loading weather...
+            Getting your location and loading weather...
           </Text>
         </View>
       </SafeAreaView>
@@ -571,10 +460,7 @@ const WeatherScreen = () => {
    * ---------------------------------------
    */
 
-  if (
-    error &&
-    !currentWeather
-  ) {
+  if (error && (!currentWeather || locationUnavailable)) {
     return (
       <SafeAreaView style={styles.safeArea}>
         <StatusBar
@@ -583,35 +469,51 @@ const WeatherScreen = () => {
         />
 
         <View style={styles.errorContainer}>
-          <Text style={styles.errorIcon}>
-            🌦️
-          </Text>
+          <Text style={styles.errorIcon}>🌦️</Text>
 
-          <Text style={styles.errorTitle}>
-            Weather unavailable
-          </Text>
+          <Text style={styles.errorTitle}>Weather unavailable</Text>
 
-          <Text style={styles.errorMessage}>
-            {error}
-          </Text>
+          <Text style={styles.errorMessage}>{error}</Text>
+
+          {locationUnavailable && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open location settings"
+              focusable
+              style={styles.backButtonSecondary}
+              onPress={() => {
+                Linking.openSettings().catch(settingsError => {
+                  console.error(
+                    '[WeatherScreen] Unable to open location settings:',
+                    settingsError,
+                  );
+                  setError(
+                    'Unable to open settings. Turn on Location and allow EzyFarm access in your device settings, then try again.',
+                  );
+                });
+              }}>
+              <Text style={styles.backButtonSecondaryText}>
+                Open location settings
+              </Text>
+            </Pressable>
+          )}
 
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Try again"
+            focusable
             style={styles.retryButton}
             onPress={() => loadWeather()}>
-            <Text style={styles.retryButtonText}>
-              Try again
-            </Text>
+            <Text style={styles.retryButtonText}>Try again</Text>
           </Pressable>
 
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            focusable
             style={styles.backButtonSecondary}
             onPress={handleBack}>
-            <Text
-              style={
-                styles.backButtonSecondaryText
-              }>
-              Go back
-            </Text>
+            <Text style={styles.backButtonSecondaryText}>Go back</Text>
           </Pressable>
         </View>
       </SafeAreaView>
@@ -620,15 +522,13 @@ const WeatherScreen = () => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar
-        barStyle="dark-content"
-        backgroundColor={colors.background}
-      />
+      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
 
       <ScrollView
-        contentContainerStyle={
-          styles.scrollContent
-        }
+        contentContainerStyle={[
+          styles.scrollContent,
+          Platform.OS === 'web' && styles.webScrollContent,
+        ]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -637,38 +537,32 @@ const WeatherScreen = () => {
           />
         }
         showsVerticalScrollIndicator={false}>
-
         {/* HEADER */}
 
         <View
-          style={[
-            styles.header,
-            {paddingTop: Math.max(insets.top + 12, 24)},
-          ]}>
+          style={[styles.header, {paddingTop: Math.max(insets.top + 12, 24)}]}>
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            focusable
             onPress={handleBack}
             style={styles.backButton}>
-            <Text style={styles.backArrow}>
-              ‹
-            </Text>
+            <Text style={styles.backArrow}>‹</Text>
           </Pressable>
 
           <View style={styles.headerCenter}>
-            <Text style={styles.headerTitle}>
-              Weather
-            </Text>
+            <Text style={styles.headerTitle}>Weather</Text>
 
-            <Text style={styles.headerSubtitle}>
-              Your farm forecast
-            </Text>
+            <Text style={styles.headerSubtitle}>Your farm forecast</Text>
           </View>
 
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Refresh weather"
+            focusable
             onPress={() => loadWeather()}
             style={styles.refreshButton}>
-            <Text style={styles.refreshIcon}>
-              ↻
-            </Text>
+            <Text style={styles.refreshIcon}>↻</Text>
           </Pressable>
         </View>
 
@@ -677,8 +571,7 @@ const WeatherScreen = () => {
         {offline && (
           <View style={styles.offlineBanner}>
             <Text style={styles.offlineText}>
-              You're offline. Showing saved
-              weather information.
+              You're offline. Showing saved weather information.
             </Text>
           </View>
         )}
@@ -688,43 +581,26 @@ const WeatherScreen = () => {
         <View style={styles.currentCard}>
           <View style={styles.currentTopRow}>
             <View>
-              <Text style={styles.locationLabel}>
-                Current location
-              </Text>
+              <Text style={styles.locationLabel}>Current location</Text>
 
               <Text style={styles.currentDate}>
-                {formatDate(
-                  currentWeather?.time,
-                )}
+                {formatDate(currentWeather?.time)}
               </Text>
             </View>
 
             <Text style={styles.currentSymbol}>
-              {weatherSymbol(
-                currentWeather?.weatherCode,
-              )}
+              {weatherSymbol(currentWeather?.weatherCode)}
             </Text>
           </View>
 
           <View style={styles.temperatureRow}>
             <Text style={styles.temperature}>
-              {Math.round(
-                Number(
-                  currentWeather?.temperature ??
-                    0,
-                ),
-              )}
-              °
+              {Math.round(Number(currentWeather?.temperature ?? 0))}°
             </Text>
 
             <View style={styles.temperatureInfo}>
-              <Text
-                style={
-                  styles.weatherDescription
-                }>
-                {weatherDescription(
-                  currentWeather?.weatherCode,
-                )}
+              <Text style={styles.weatherDescription}>
+                {weatherDescription(currentWeather?.weatherCode)}
               </Text>
 
               <Text style={styles.feelsLike}>
@@ -743,62 +619,36 @@ const WeatherScreen = () => {
 
           <View style={styles.currentStats}>
             <View style={styles.currentStat}>
-              <Text style={styles.statIcon}>
-                💧
+              <Text style={styles.statIcon}>💧</Text>
+
+              <Text style={styles.statValue}>
+                {Math.round(Number(currentWeather?.relativeHumidity ?? 0))}%
               </Text>
+
+              <Text style={styles.statLabel}>Humidity</Text>
+            </View>
+
+            <View style={styles.currentStat}>
+              <Text style={styles.statIcon}>💨</Text>
+
+              <Text style={styles.statValue}>
+                {Math.round(Number(currentWeather?.windSpeed ?? 0))}
+              </Text>
+
+              <Text style={styles.statLabel}>km/h wind</Text>
+            </View>
+
+            <View style={styles.currentStat}>
+              <Text style={styles.statIcon}>🌧️</Text>
 
               <Text style={styles.statValue}>
                 {Math.round(
-                  Number(
-                    currentWeather?.relativeHumidity ??
-                      0,
-                  ),
+                  Number(currentWeather?.precipitationProbability ?? 0),
                 )}
                 %
               </Text>
 
-              <Text style={styles.statLabel}>
-                Humidity
-              </Text>
-            </View>
-
-            <View style={styles.currentStat}>
-              <Text style={styles.statIcon}>
-                💨
-              </Text>
-
-              <Text style={styles.statValue}>
-                {Math.round(
-                  Number(
-                    currentWeather?.windSpeed ??
-                      0,
-                  ),
-                )}
-              </Text>
-
-              <Text style={styles.statLabel}>
-                km/h wind
-              </Text>
-            </View>
-
-            <View style={styles.currentStat}>
-              <Text style={styles.statIcon}>
-                🌧️
-              </Text>
-
-              <Text style={styles.statValue}>
-                {Math.round(
-                  Number(
-                    currentWeather?.precipitationProbability ??
-                      0,
-                  ),
-                )}
-                %
-              </Text>
-
-              <Text style={styles.statLabel}>
-                Rain chance
-              </Text>
+              <Text style={styles.statLabel}>Rain chance</Text>
             </View>
           </View>
         </View>
@@ -806,76 +656,45 @@ const WeatherScreen = () => {
         {/* TODAY AT A GLANCE */}
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Today at a glance
-          </Text>
+          <Text style={styles.sectionTitle}>Today at a glance</Text>
 
           <View style={styles.glanceGrid}>
             <View style={styles.glanceCard}>
-              <Text style={styles.glanceIcon}>
-                🌡️
-              </Text>
+              <Text style={styles.glanceIcon}>🌡️</Text>
 
               <Text style={styles.glanceValue}>
-                {Math.round(
-                  Number(today?.temperatureMax ?? 0),
-                )}
-                °
+                {Math.round(Number(today?.temperatureMax ?? 0))}°
               </Text>
 
-              <Text style={styles.glanceLabel}>
-                High
-              </Text>
+              <Text style={styles.glanceLabel}>High</Text>
             </View>
 
             <View style={styles.glanceCard}>
-              <Text style={styles.glanceIcon}>
-                ❄️
-              </Text>
+              <Text style={styles.glanceIcon}>❄️</Text>
 
               <Text style={styles.glanceValue}>
-                {Math.round(
-                  Number(today?.temperatureMin ?? 0),
-                )}
-                °
+                {Math.round(Number(today?.temperatureMin ?? 0))}°
               </Text>
 
-              <Text style={styles.glanceLabel}>
-                Low
-              </Text>
+              <Text style={styles.glanceLabel}>Low</Text>
             </View>
 
             <View style={styles.glanceCard}>
-              <Text style={styles.glanceIcon}>
-                🌧️
-              </Text>
+              <Text style={styles.glanceIcon}>🌧️</Text>
 
               <Text style={styles.glanceValue}>
-                {Math.round(rainProbability)}
-                %
+                {Math.round(rainProbability)}%
               </Text>
 
-              <Text style={styles.glanceLabel}>
-                Rain chance
-              </Text>
+              <Text style={styles.glanceLabel}>Rain chance</Text>
             </View>
 
-            <View
-              style={[
-                styles.glanceCard,
-                styles.glanceCardLast,
-              ]}>
-              <Text style={styles.glanceIcon}>
-                💧
-              </Text>
+            <View style={[styles.glanceCard, styles.glanceCardLast]}>
+              <Text style={styles.glanceIcon}>💧</Text>
 
-              <Text style={styles.glanceValue}>
-                {rainAmount.toFixed(1)}
-              </Text>
+              <Text style={styles.glanceValue}>{rainAmount.toFixed(1)}</Text>
 
-              <Text style={styles.glanceLabel}>
-                Rain mm
-              </Text>
+              <Text style={styles.glanceLabel}>Rain mm</Text>
             </View>
           </View>
         </View>
@@ -884,101 +703,51 @@ const WeatherScreen = () => {
 
         <View style={styles.section}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionTitle}>
-              Hourly forecast
-            </Text>
+            <Text style={styles.sectionTitle}>Hourly forecast</Text>
 
-            <Text style={styles.sectionHint}>
-              Next 12 hours
-            </Text>
+            <Text style={styles.sectionHint}>Next 12 hours</Text>
           </View>
 
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={
-              styles.hourlyContainer
-            }>
+            contentContainerStyle={styles.hourlyContainer}>
+            {nextHours.map((hour, index) => (
+              <View
+                key={`${hour.time}-${index}`}
+                style={[styles.hourCard, index === 0 && styles.hourCardActive]}>
+                <Text style={styles.hourTime}>
+                  {index === 0 ? 'Now' : formatHour(hour.time)}
+                </Text>
 
-            {nextHours.map(
-              (hour, index) => (
-                <View
-                  key={`${hour.time}-${index}`}
-                  style={[
-                    styles.hourCard,
-                    index === 0 &&
-                      styles.hourCardActive,
-                  ]}>
+                <Text style={styles.hourIcon}>
+                  {weatherSymbol(hour.weatherCode)}
+                </Text>
 
-                  <Text
-                    style={
-                      styles.hourTime
-                    }>
-                    {index === 0
-                      ? 'Now'
-                      : formatHour(hour.time)}
-                  </Text>
+                <Text style={styles.hourTemperature}>
+                  {Math.round(Number(hour.temperature ?? 0))}°
+                </Text>
 
-                  <Text
-                    style={
-                      styles.hourIcon
-                    }>
-                    {weatherSymbol(
-                      hour.weatherCode,
-                    )}
-                  </Text>
-
-                  <Text
-                    style={
-                      styles.hourTemperature
-                    }>
-                    {Math.round(
-                      Number(
-                        hour.temperature ?? 0,
-                      ),
-                    )}
-                    °
-                  </Text>
-
-                  <Text
-                    style={
-                      styles.hourRain
-                    }>
-                    {Math.round(
-                      Number(
-                        hour.precipitationProbability ??
-                          0,
-                      ),
-                    )}
-                    %
-                  </Text>
-                </View>
-              ),
-            )}
-
+                <Text style={styles.hourRain}>
+                  {Math.round(Number(hour.precipitationProbability ?? 0))}%
+                </Text>
+              </View>
+            ))}
           </ScrollView>
         </View>
 
         {/* WEATHER GUIDE */}
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Weather guide
-          </Text>
+          <Text style={styles.sectionTitle}>Weather guide</Text>
 
           <View style={styles.guideCard}>
-            <Text style={styles.guideIcon}>
-              {weatherGuide.icon}
-            </Text>
+            <Text style={styles.guideIcon}>{weatherGuide.icon}</Text>
 
             <View style={styles.guideContent}>
-              <Text style={styles.guideTitle}>
-                {weatherGuide.title}
-              </Text>
+              <Text style={styles.guideTitle}>{weatherGuide.title}</Text>
 
-              <Text style={styles.guideMessage}>
-                {weatherGuide.message}
-              </Text>
+              <Text style={styles.guideMessage}>{weatherGuide.message}</Text>
             </View>
           </View>
         </View>
@@ -986,52 +755,31 @@ const WeatherScreen = () => {
         {/* PLANNING WINDOW */}
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Farm planning window
-          </Text>
+          <Text style={styles.sectionTitle}>Farm planning window</Text>
 
           <View style={styles.planningCard}>
-            <Text style={styles.planningIcon}>
-              🌱
-            </Text>
+            <Text style={styles.planningIcon}>🌱</Text>
 
             <View style={styles.planningContent}>
               {planningHour ? (
                 <>
-                  <Text
-                    style={
-                      styles.planningTitle
-                    }>
-                    Good conditions around{' '}
-                    {formatHour(
-                      planningHour.time,
-                    )}
+                  <Text style={styles.planningTitle}>
+                    Good conditions around {formatHour(planningHour.time)}
                   </Text>
 
-                  <Text
-                    style={
-                      styles.planningMessage
-                    }>
-                    Lower rain probability and
-                    moderate wind make this a
+                  <Text style={styles.planningMessage}>
+                    Lower rain probability and moderate wind make this a
                     potentially useful work window.
                   </Text>
                 </>
               ) : (
                 <>
-                  <Text
-                    style={
-                      styles.planningTitle
-                    }>
+                  <Text style={styles.planningTitle}>
                     No clear window found
                   </Text>
 
-                  <Text
-                    style={
-                      styles.planningMessage
-                    }>
-                    Check the hourly forecast
-                    before planning outdoor farm
+                  <Text style={styles.planningMessage}>
+                    Check the hourly forecast before planning outdoor farm
                     activities.
                   </Text>
                 </>
@@ -1043,137 +791,73 @@ const WeatherScreen = () => {
         {/* 7 DAY FORECAST */}
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            7-day outlook
-          </Text>
+          <Text style={styles.sectionTitle}>7-day outlook</Text>
 
           <View style={styles.dailyList}>
-            {dailyWeather
-              .slice(0, 7)
-              .map((day, index) => (
-                <View
-                  key={`${day.date ?? day.time}-${index}`}
-                  style={styles.dailyRow}>
+            {dailyWeather.slice(0, 7).map((day, index) => (
+              <View
+                key={`${day.date ?? day.time}-${index}`}
+                style={styles.dailyRow}>
+                <View style={styles.dailyDay}>
+                  <Text style={styles.dailyDayName}>
+                    {index === 0 ? 'Today' : formatDay(day.date ?? day.time)}
+                  </Text>
+                </View>
 
-                  <View style={styles.dailyDay}>
-                    <Text
-                      style={
-                        styles.dailyDayName
-                      }>
-                      {index === 0
-                        ? 'Today'
-                        : formatDay(
-                            day.date ?? day.time,
-                          )}
-                    </Text>
-                  </View>
+                <Text style={styles.dailyIcon}>
+                  {weatherSymbol(day.weatherCode)}
+                </Text>
 
-                  <Text style={styles.dailyIcon}>
-                    {weatherSymbol(
-                      day.weatherCode,
-                    )}
+                <View style={styles.dailyDescription}>
+                  <Text style={styles.dailyWeatherText}>
+                    {weatherDescription(day.weatherCode)}
                   </Text>
 
-                  <View
-                    style={
-                      styles.dailyDescription
-                    }>
-                    <Text
-                      style={
-                        styles.dailyWeatherText
-                      }>
-                      {weatherDescription(
-                        day.weatherCode,
-                      )}
-                    </Text>
-
-                    <Text
-                      style={
-                        styles.dailyRainText
-                      }>
-                      {Math.round(
-                        Number(
-                          day.precipitationProbability ??
-                            0,
-                        ),
-                      )}
-                      % rain
-                    </Text>
-                  </View>
-
-                  <View style={styles.dailyTemps}>
-                    <Text
-                      style={
-                        styles.dailyHigh
-                      }>
-                      {Math.round(
-                        Number(
-                          day.temperatureMax ??
-                            0,
-                        ),
-                      )}
-                      °
-                    </Text>
-
-                    <Text
-                      style={
-                        styles.dailyLow
-                      }>
-                      {Math.round(
-                        Number(
-                          day.temperatureMin ??
-                            0,
-                        ),
-                      )}
-                      °
-                    </Text>
-                  </View>
+                  <Text style={styles.dailyRainText}>
+                    {Math.round(Number(day.precipitationProbability ?? 0))}%
+                    rain
+                  </Text>
                 </View>
-              ))}
+
+                <View style={styles.dailyTemps}>
+                  <Text style={styles.dailyHigh}>
+                    {Math.round(Number(day.temperatureMax ?? 0))}°
+                  </Text>
+
+                  <Text style={styles.dailyLow}>
+                    {Math.round(Number(day.temperatureMin ?? 0))}°
+                  </Text>
+                </View>
+              </View>
+            ))}
           </View>
         </View>
 
         {/* SUNRISE / SUNSET */}
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Sun
-          </Text>
+          <Text style={styles.sectionTitle}>Sun</Text>
 
           <View style={styles.sunGrid}>
             <View style={styles.sunCard}>
-              <Text style={styles.sunIcon}>
-                🌅
-              </Text>
+              <Text style={styles.sunIcon}>🌅</Text>
 
               <View>
-                <Text style={styles.sunLabel}>
-                  Sunrise
-                </Text>
+                <Text style={styles.sunLabel}>Sunrise</Text>
 
                 <Text style={styles.sunValue}>
-                  {formatHour(
-                    today?.sunrise,
-                  )}
+                  {formatHour(today?.sunrise)}
                 </Text>
               </View>
             </View>
 
             <View style={styles.sunCard}>
-              <Text style={styles.sunIcon}>
-                🌇
-              </Text>
+              <Text style={styles.sunIcon}>🌇</Text>
 
               <View>
-                <Text style={styles.sunLabel}>
-                  Sunset
-                </Text>
+                <Text style={styles.sunLabel}>Sunset</Text>
 
-                <Text style={styles.sunValue}>
-                  {formatHour(
-                    today?.sunset,
-                  )}
-                </Text>
+                <Text style={styles.sunValue}>{formatHour(today?.sunset)}</Text>
               </View>
             </View>
           </View>
@@ -1182,45 +866,25 @@ const WeatherScreen = () => {
         {/* DETAILS */}
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Weather details
-          </Text>
+          <Text style={styles.sectionTitle}>Weather details</Text>
 
           <View style={styles.detailsCard}>
             <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>
-                Wind
-              </Text>
+              <Text style={styles.detailLabel}>Wind</Text>
 
               <Text style={styles.detailValue}>
-                {Math.round(
-                  Number(
-                    currentWeather?.windSpeed ??
-                      0,
-                  ),
-                )}{' '}
-                km/h{' '}
-                {getWindDirection(
-                  currentWeather?.windDirection,
-                )}
+                {Math.round(Number(currentWeather?.windSpeed ?? 0))} km/h{' '}
+                {getWindDirection(currentWeather?.windDirection)}
               </Text>
             </View>
 
             <View style={styles.detailDivider} />
 
             <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>
-                Wind gusts
-              </Text>
+              <Text style={styles.detailLabel}>Wind gusts</Text>
 
               <Text style={styles.detailValue}>
-                {Math.round(
-                  Number(
-                    currentWeather?.windGusts ??
-                      maxGusts ??
-                      0,
-                  ),
-                )}{' '}
+                {Math.round(Number(currentWeather?.windGusts ?? maxGusts ?? 0))}{' '}
                 km/h
               </Text>
             </View>
@@ -1228,43 +892,27 @@ const WeatherScreen = () => {
             <View style={styles.detailDivider} />
 
             <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>
-                Humidity
-              </Text>
+              <Text style={styles.detailLabel}>Humidity</Text>
 
               <Text style={styles.detailValue}>
-                {Math.round(
-                  Number(
-                    currentWeather?.relativeHumidity ??
-                      0,
-                  ),
-                )}
-                %
+                {Math.round(Number(currentWeather?.relativeHumidity ?? 0))}%
               </Text>
             </View>
 
             <View style={styles.detailDivider} />
 
             <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>
-                Rain
-              </Text>
+              <Text style={styles.detailLabel}>Rain</Text>
 
-              <Text style={styles.detailValue}>
-                {rainAmount.toFixed(1)} mm
-              </Text>
+              <Text style={styles.detailValue}>{rainAmount.toFixed(1)} mm</Text>
             </View>
 
             <View style={styles.detailDivider} />
 
             <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>
-                ET₀
-              </Text>
+              <Text style={styles.detailLabel}>ET₀</Text>
 
-              <Text style={styles.detailValue}>
-                {et0.toFixed(1)} mm
-              </Text>
+              <Text style={styles.detailValue}>{et0.toFixed(1)} mm</Text>
             </View>
           </View>
         </View>
@@ -1272,32 +920,23 @@ const WeatherScreen = () => {
         {/* FARMING GUIDE */}
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Farming tips
-          </Text>
+          <Text style={styles.sectionTitle}>Farming tips</Text>
 
           <View style={styles.tipCard}>
-            <Text style={styles.tipIcon}>
-              🌾
-            </Text>
+            <Text style={styles.tipIcon}>🌾</Text>
 
             <View style={styles.tipContent}>
-              <Text style={styles.tipTitle}>
-                Plan around the weather
-              </Text>
+              <Text style={styles.tipTitle}>Plan around the weather</Text>
 
               <Text style={styles.tipText}>
-                Use the hourly and 7-day forecasts
-                to plan field work, irrigation,
-                harvesting and other outdoor
-                activities.
+                Use the hourly and 7-day forecasts to plan field work,
+                irrigation, harvesting and other outdoor activities.
               </Text>
             </View>
           </View>
         </View>
 
         <View style={styles.bottomSpace} />
-
       </ScrollView>
     </SafeAreaView>
   );
@@ -1312,6 +951,11 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 16,
     paddingBottom: 30,
+  },
+  webScrollContent: {
+    alignSelf: 'center',
+    maxWidth: 1120,
+    width: '100%',
   },
 
   loadingContainer: {

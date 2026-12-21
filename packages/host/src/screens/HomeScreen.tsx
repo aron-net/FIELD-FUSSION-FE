@@ -1,36 +1,54 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 
 import {
-  ActivityIndicator,
   Pressable,
+  Platform,
   RefreshControl,
   SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import {MaterialDesignIcons as Icon} from '@react-native-vector-icons/material-design-icons/static';
+import {LocalizedText as Text, useAppLanguage} from 'super-app-showcase-sdk';
 
 import {
+  useFocusEffect,
   useNavigation,
+  type NavigationProp as ReactNavigationProp,
 } from '@react-navigation/native';
 
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
-import type {
-  NativeStackNavigationProp,
-} from '@react-navigation/native-stack';
+import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 
 import AuthService from 'auth/src/services/AuthService';
 import NetworkService from 'auth/src/services/NetworkService';
 
 import WeatherStorageService from '../services/WeatherStorageService';
+import {
+  buildWeatherContext,
+  getDailyFarmAdvice,
+  getSoilProfile,
+  type AiContext,
+  type SoilProfile,
+} from '../services/aiApi';
+import {getFarms, type Farm, type FarmCenter} from '../services/farmApi';
+import {getFarmDeviceLocation} from '../services/farmLocation';
+import {
+  getActivities,
+  getCrops,
+  getHarvests,
+  getFarmName,
+  type Crop,
+  type FarmActivity,
+  type Harvest,
+} from '../services/productionApi';
+import {
+  getMarketplaceProducts,
+  type MarketplaceProduct,
+} from '../services/marketplaceApi';
 import {
   getWeather,
   WeatherCurrent,
@@ -40,47 +58,9 @@ import {
 
 import type {
   HomeStackParamList,
+  TabsParamList,
 } from '../navigation/TabsNavigator';
-
-/* -------------------------------------------------------------------------- */
-/* Colors                                                                     */
-/* -------------------------------------------------------------------------- */
-
-const COLORS = {
-  primary: '#163D31',
-  primaryLight: '#2D8A51',
-  primarySoft: '#E8F3EC',
-
-  background: '#F5F7F1',
-  surface: '#FFFFFF',
-  surfaceSoft: '#F8FAF7',
-
-  text: '#17231D',
-  secondaryText: '#6B766F',
-  mutedText: '#8A948D',
-
-  border: '#E3E9E4',
-
-  warning: '#C88719',
-  warningSoft: '#FFF5DD',
-
-  blue: '#3D6FA8',
-  blueSoft: '#EAF1F8',
-
-  rain: '#4B83B8',
-  rainSoft: '#E8F1F8',
-
-  shadow: '#163D31',
-};
-
-/* -------------------------------------------------------------------------- */
-/* Temporary weather coordinates                                              */
-/*                                                                            */
-/* IMPORTANT: We will replace these with device GPS in the next step.         */
-/* -------------------------------------------------------------------------- */
-
-const WEATHER_LATITUDE = 1.3708259;
-const WEATHER_LONGITUDE = 32.300392;
+import {colors as COLORS} from '../theme';
 
 /* -------------------------------------------------------------------------- */
 /* Types                                                                      */
@@ -90,10 +70,14 @@ type StoredUser = {
   firstName?: string;
   lastName?: string;
   name?: string;
+  email?: string;
 };
 
-type NavigationProp =
-  NativeStackNavigationProp<HomeStackParamList>;
+type NavigationProp = NativeStackNavigationProp<HomeStackParamList>;
+type TabsNavigationProp = ReactNavigationProp<
+  TabsParamList,
+  keyof TabsParamList
+>;
 
 /* -------------------------------------------------------------------------- */
 /* Component                                                                  */
@@ -101,54 +85,81 @@ type NavigationProp =
 
 const HomeScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
+  const tabsNavigation = navigation.getParent<TabsNavigationProp>();
   const insets = useSafeAreaInsets();
+  const {language} = useAppLanguage();
 
   const [firstName, setFirstName] = useState('Farmer');
 
-  const [weather, setWeather] =
-    useState<WeatherCurrent | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
 
-  const [hourlyWeather, setHourlyWeather] =
-    useState<WeatherHourly[]>([]);
+  const [farm, setFarm] = useState<Farm | null>(null);
 
-  const [dailyWeather, setDailyWeather] =
-    useState<WeatherDaily[]>([]);
+  const [farmCount, setFarmCount] = useState(0);
 
-  const [weatherCached, setWeatherCached] =
-    useState(false);
+  const [totalFarmAcres, setTotalFarmAcres] = useState(0);
 
-  const [loading, setLoading] =
-    useState(true);
+  const [farmLoading, setFarmLoading] = useState(true);
 
-  const [refreshing, setRefreshing] =
-    useState(false);
+  const [farmError, setFarmError] = useState<string | null>(null);
 
-  const [isOffline, setIsOffline] =
-    useState(false);
+  const [crops, setCrops] = useState<Crop[]>([]);
 
-  const [lastUpdated, setLastUpdated] =
-    useState<Date | null>(null);
+  const [harvests, setHarvests] = useState<Harvest[]>([]);
 
-  const [error, setError] =
-    useState<string | null>(null);
+  const [recentActivities, setRecentActivities] = useState<FarmActivity[]>([]);
 
-  /* ------------------------------------------------------------------------ */
-  /* Greeting                                                                 */
-  /* ------------------------------------------------------------------------ */
+  const [marketProducts, setMarketProducts] = useState<MarketplaceProduct[]>(
+    [],
+  );
 
-  const greeting = useMemo(() => {
-    const hour = new Date().getHours();
+  const [dashboardDataLoading, setDashboardDataLoading] = useState(true);
 
-    if (hour < 12) {
-      return 'Good morning';
-    }
+  const [dashboardDataErrors, setDashboardDataErrors] = useState<{
+    crops: string | null;
+    harvests: string | null;
+    activities: string | null;
+    marketplace: string | null;
+  }>({
+    crops: null,
+    harvests: null,
+    activities: null,
+    marketplace: null,
+  });
 
-    if (hour < 17) {
-      return 'Good afternoon';
-    }
+  const [soil, setSoil] = useState<SoilProfile | null>(null);
 
-    return 'Good evening';
-  }, []);
+  const [soilLoading, setSoilLoading] = useState(false);
+
+  const [soilFarmId, setSoilFarmId] = useState<string | null>(null);
+
+  const [soilError, setSoilError] = useState<string | null>(null);
+
+  const [dailyAdvice, setDailyAdvice] = useState<string | null>(null);
+
+  const [adviceLoading, setAdviceLoading] = useState(false);
+
+  const [adviceError, setAdviceError] = useState<string | null>(null);
+
+  const [adviceRequestId, setAdviceRequestId] = useState(0);
+
+  const [weather, setWeather] = useState<WeatherCurrent | null>(null);
+
+  const [hourlyWeather, setHourlyWeather] = useState<WeatherHourly[]>([]);
+
+  const [dailyWeather, setDailyWeather] = useState<WeatherDaily[]>([]);
+
+  const [weatherCached, setWeatherCached] = useState(false);
+
+  const [loading, setLoading] = useState(true);
+
+  const [refreshing, setRefreshing] = useState(false);
+
+  const [isOffline, setIsOffline] = useState(false);
+
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+
+  const [error, setError] = useState<string | null>(null);
 
   /* ------------------------------------------------------------------------ */
   /* Load user                                                                 */
@@ -156,67 +167,147 @@ const HomeScreen: React.FC = () => {
 
   const loadUser = useCallback(async () => {
     try {
-      const user =
-        (await AuthService.shared.getUser()) as StoredUser | null;
+      const user = (await AuthService.shared.getUser()) as StoredUser | null;
 
       if (!user) {
         setFirstName('Farmer');
         return;
       }
 
-      const name =
-        user.firstName ||
-        user.name ||
-        'Farmer';
+      const name = user.firstName || user.name || 'Farmer';
 
       setFirstName(name);
+      setEmail(user.email || null);
     } catch (err) {
-      console.log(
-        '[HomeScreen] Failed to load user:',
-        err,
-      );
+      console.log('[HomeScreen] Failed to load user:', err);
 
       setFirstName('Farmer');
     }
   }, []);
+
+  const loadFarm = useCallback(async (): Promise<Farm | null> => {
+    setFarmLoading(true);
+    setFarmError(null);
+
+    try {
+      const farms = await getFarms();
+      const selectedFarm =
+        farms.find(candidate => candidate.isActive) ?? farms[0] ?? null;
+      const areaInAcres = farms.reduce((total, candidate) => {
+        const area = candidate.area;
+        if (area?.acres !== undefined) {
+          return total + area.acres;
+        }
+
+        const value = area?.value ?? candidate.size;
+        const unit = area?.unit ?? candidate.sizeUnit;
+        if (value === undefined) {
+          return total;
+        }
+        if (unit === 'acres') {
+          return total + value;
+        }
+        if (unit === 'hectares') {
+          return total + value * 2.47105;
+        }
+        if (unit === 'square_meters') {
+          return total + value / 4046.8564224;
+        }
+        return total;
+      }, 0);
+      setFarmCount(farms.length);
+      setTotalFarmAcres(areaInAcres);
+      setFarm(selectedFarm);
+      return selectedFarm;
+    } catch (loadError) {
+      console.error('[HomeScreen] Farm loading error:', loadError);
+      setFarm(null);
+      setFarmCount(0);
+      setTotalFarmAcres(0);
+      setFarmError(
+        loadError instanceof Error
+          ? loadError.message
+          : 'Unable to load your farm from the server.',
+      );
+      return null;
+    } finally {
+      setFarmLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!farm) {
+      setSoil(null);
+      setSoilFarmId(null);
+      setSoilError(null);
+      setSoilLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    setSoil(null);
+    setSoilFarmId(null);
+    setSoilError(null);
+    if (!farm.center) {
+      setSoilError('Add a farm location to estimate its soil profile.');
+      setSoilFarmId(farm._id);
+      setSoilLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    setSoilLoading(true);
+    getSoilProfile(farm.center)
+      .then(profile => {
+        if (active) {
+          setSoil(profile);
+        }
+      })
+      .catch(soilLoadError => {
+        if (active) {
+          setSoilError(
+            soilLoadError instanceof Error
+              ? soilLoadError.message
+              : 'Soil map data is temporarily unavailable.',
+          );
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setSoilFarmId(farm._id);
+          setSoilLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [farm]);
 
   /* ------------------------------------------------------------------------ */
   /* Apply weather response                                                    */
   /* ------------------------------------------------------------------------ */
 
   const applyWeatherResponse = useCallback(
-    (
-      response: any,
-      cached: boolean = false,
-    ) => {
+    (response: any, cached: boolean = false) => {
       const data = response?.data;
 
       if (!data) {
-        throw new Error(
-          'Weather data is unavailable.',
-        );
+        throw new Error('Weather data is unavailable.');
       }
 
-      setWeather(
-        data.current || null,
-      );
+      setWeather(data.current || null);
 
-      setHourlyWeather(
-        data.hourly || [],
-      );
+      setHourlyWeather(data.hourly || []);
 
-      setDailyWeather(
-        data.daily || [],
-      );
+      setDailyWeather(data.daily || []);
 
-      setWeatherCached(
-        cached ||
-          data.cached === true,
-      );
+      setWeatherCached(cached || data.cached === true);
 
-      setLastUpdated(
-        new Date(),
-      );
+      setLastUpdated(new Date());
     },
     [],
   );
@@ -226,9 +317,7 @@ const HomeScreen: React.FC = () => {
   /* ------------------------------------------------------------------------ */
 
   const loadWeather = useCallback(
-    async (
-      showLoader = false,
-    ) => {
+    async (showLoader = false, farmCenter?: FarmCenter) => {
       try {
         if (showLoader) {
           setRefreshing(true);
@@ -243,38 +332,26 @@ const HomeScreen: React.FC = () => {
         /* -------------------------------------------------------------- */
 
         try {
-          const cached =
-            await WeatherStorageService.shared.getWeather();
+          const cached = await WeatherStorageService.shared.getWeather();
 
           if (cached?.weather) {
-            applyWeatherResponse(
-              cached.weather,
-              true,
-            );
+            applyWeatherResponse(cached.weather, true);
 
             if (cached.savedAt) {
-              setLastUpdated(
-                new Date(cached.savedAt),
-              );
+              setLastUpdated(new Date(cached.savedAt));
             }
 
-            console.log(
-              '[HomeScreen] Loaded cached weather',
-            );
+            console.log('[HomeScreen] Loaded cached weather');
           }
         } catch (cacheError) {
-          console.log(
-            '[HomeScreen] Cache unavailable:',
-            cacheError,
-          );
+          console.log('[HomeScreen] Cache unavailable:', cacheError);
         }
 
         /* -------------------------------------------------------------- */
         /* 2. Check network                                               */
         /* -------------------------------------------------------------- */
 
-        const online =
-          await NetworkService.shared.isOnline();
+        const online = await NetworkService.shared.isOnline();
 
         setIsOffline(!online);
 
@@ -283,13 +360,10 @@ const HomeScreen: React.FC = () => {
         /* -------------------------------------------------------------- */
 
         if (!online) {
-          const cached =
-            await WeatherStorageService.shared.getWeather();
+          const cached = await WeatherStorageService.shared.getWeather();
 
           if (!cached?.weather) {
-            setError(
-              'You are offline and no weather data is available yet.',
-            );
+            setError('You are offline and no weather data is available yet.');
           }
 
           return;
@@ -299,86 +373,57 @@ const HomeScreen: React.FC = () => {
         /* 4. Get fresh weather                                           */
         /* -------------------------------------------------------------- */
 
-        const freshWeather =
-          await getWeather(
-            WEATHER_LATITUDE,
-            WEATHER_LONGITUDE,
-          );
-
-        applyWeatherResponse(
-          freshWeather,
-          freshWeather?.data?.cached === true,
+        const location = farmCenter ?? (await getFarmDeviceLocation());
+        const freshWeather = await getWeather(
+          location.latitude,
+          location.longitude,
         );
 
-        setWeatherCached(
-          freshWeather?.data?.cached === true,
-        );
+        applyWeatherResponse(freshWeather, freshWeather?.data?.cached === true);
+
+        setWeatherCached(freshWeather?.data?.cached === true);
 
         setIsOffline(false);
 
-        setLastUpdated(
-          new Date(),
-        );
+        setLastUpdated(new Date());
 
         /* -------------------------------------------------------------- */
         /* 5. Save weather locally                                        */
         /* -------------------------------------------------------------- */
 
         try {
-          await WeatherStorageService.shared.saveWeather(
-            freshWeather,
-          );
+          await WeatherStorageService.shared.saveWeather(freshWeather);
         } catch (saveError) {
-          console.log(
-            '[HomeScreen] Failed to save weather:',
-            saveError,
-          );
+          console.log('[HomeScreen] Failed to save weather:', saveError);
         }
       } catch (err: any) {
-        console.log(
-          '[HomeScreen] Weather error:',
-          err,
-        );
+        console.log('[HomeScreen] Weather error:', err);
 
         /* -------------------------------------------------------------- */
         /* Try cache again if fresh request fails                         */
         /* -------------------------------------------------------------- */
 
         try {
-          const cached =
-            await WeatherStorageService.shared.getWeather();
+          const cached = await WeatherStorageService.shared.getWeather();
 
           if (cached?.weather) {
-            applyWeatherResponse(
-              cached.weather,
-              true,
-            );
+            applyWeatherResponse(cached.weather, true);
 
             if (cached.savedAt) {
-              setLastUpdated(
-                new Date(cached.savedAt),
-              );
+              setLastUpdated(new Date(cached.savedAt));
             }
 
             setWeatherCached(true);
 
-            setError(
-              'Showing your last saved weather data.',
-            );
+            setError('Showing your last saved weather data.');
 
             return;
           }
         } catch (cacheError) {
-          console.log(
-            '[HomeScreen] Retry cache failed:',
-            cacheError,
-          );
+          console.log('[HomeScreen] Retry cache failed:', cacheError);
         }
 
-        setError(
-          err?.message ||
-            'Unable to load weather information.',
-        );
+        setError(err?.message || 'Unable to load weather information.');
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -387,175 +432,232 @@ const HomeScreen: React.FC = () => {
     [applyWeatherResponse],
   );
 
+  const loadDashboardData = useCallback(
+    async (isActive: () => boolean = () => true) => {
+      setDashboardDataLoading(true);
+      const [cropResult, harvestResult, activityResult, marketplaceResult] =
+        await Promise.allSettled([
+          getCrops(),
+          getHarvests(),
+          getActivities(),
+          getMarketplaceProducts(),
+        ]);
+
+      if (!isActive()) {
+        return;
+      }
+
+      const getErrorMessage = (reason: unknown, fallback: string) =>
+        reason instanceof Error ? reason.message : fallback;
+
+      setCrops(cropResult.status === 'fulfilled' ? cropResult.value : []);
+      setHarvests(
+        harvestResult.status === 'fulfilled' ? harvestResult.value : [],
+      );
+      setRecentActivities(
+        activityResult.status === 'fulfilled' ? activityResult.value : [],
+      );
+      setMarketProducts(
+        marketplaceResult.status === 'fulfilled' ? marketplaceResult.value : [],
+      );
+      setDashboardDataErrors({
+        crops:
+          cropResult.status === 'rejected'
+            ? getErrorMessage(
+                cropResult.reason,
+                'Crop records could not be loaded.',
+              )
+            : null,
+        harvests:
+          harvestResult.status === 'rejected'
+            ? getErrorMessage(
+                harvestResult.reason,
+                'Harvest records could not be loaded.',
+              )
+            : null,
+        activities:
+          activityResult.status === 'rejected'
+            ? getErrorMessage(
+                activityResult.reason,
+                'Farm activities could not be loaded.',
+              )
+            : null,
+        marketplace:
+          marketplaceResult.status === 'rejected'
+            ? getErrorMessage(
+                marketplaceResult.reason,
+                'Marketplace listings could not be loaded.',
+              )
+            : null,
+      });
+      setDashboardDataLoading(false);
+    },
+    [],
+  );
+
   /* ------------------------------------------------------------------------ */
-  /* Initial load                                                             */
+  /* Load live farm and weather data                                          */
   /* ------------------------------------------------------------------------ */
 
-  useEffect(() => {
-    loadUser();
-    loadWeather();
-  }, [loadUser, loadWeather]);
+  useFocusEffect(
+    useCallback(() => {
+      let focused = true;
+      loadUser();
+      void loadDashboardData(() => focused);
+      void loadFarm().then(loadedFarm => {
+        if (focused) {
+          void loadWeather(false, loadedFarm?.center);
+        }
+      });
+
+      return () => {
+        focused = false;
+      };
+    }, [loadDashboardData, loadFarm, loadUser, loadWeather]),
+  );
+
+  const refreshHome = useCallback(async () => {
+    const [loadedFarm] = await Promise.all([loadFarm(), loadDashboardData()]);
+    await loadWeather(true, loadedFarm?.center);
+  }, [loadDashboardData, loadFarm, loadWeather]);
 
   /* ------------------------------------------------------------------------ */
   /* Weather description                                                      */
   /* ------------------------------------------------------------------------ */
 
-  const weatherDescription = useCallback(
-    (code?: number) => {
-      switch (code) {
-        case 0:
-          return 'Clear sky';
+  const weatherDescription = useCallback((code?: number) => {
+    switch (code) {
+      case 0:
+        return 'Clear sky';
 
-        case 1:
-        case 2:
-          return 'Partly cloudy';
+      case 1:
+      case 2:
+        return 'Partly cloudy';
 
-        case 3:
-          return 'Overcast';
+      case 3:
+        return 'Overcast';
 
-        case 45:
-        case 48:
-          return 'Foggy';
+      case 45:
+      case 48:
+        return 'Foggy';
 
-        case 51:
-        case 53:
-        case 55:
-          return 'Drizzle';
+      case 51:
+      case 53:
+      case 55:
+        return 'Drizzle';
 
-        case 56:
-        case 57:
-          return 'Freezing drizzle';
+      case 56:
+      case 57:
+        return 'Freezing drizzle';
 
-        case 61:
-        case 63:
-        case 65:
-          return 'Rain';
+      case 61:
+      case 63:
+      case 65:
+        return 'Rain';
 
-        case 66:
-        case 67:
-          return 'Freezing rain';
+      case 66:
+      case 67:
+        return 'Freezing rain';
 
-        case 71:
-        case 73:
-        case 75:
-          return 'Snow';
+      case 71:
+      case 73:
+      case 75:
+        return 'Snow';
 
-        case 77:
-          return 'Snow grains';
+      case 77:
+        return 'Snow grains';
 
-        case 80:
-        case 81:
-        case 82:
-          return 'Rain showers';
+      case 80:
+      case 81:
+      case 82:
+        return 'Rain showers';
 
-        case 85:
-        case 86:
-          return 'Snow showers';
+      case 85:
+      case 86:
+        return 'Snow showers';
 
-        case 95:
-        case 96:
-        case 99:
-          return 'Thunderstorm';
+      case 95:
+      case 96:
+      case 99:
+        return 'Thunderstorm';
 
-        default:
-          return 'Changing conditions';
-      }
-    },
-    [],
-  );
+      default:
+        return 'Changing conditions';
+    }
+  }, []);
 
   /* ------------------------------------------------------------------------ */
   /* Weather symbol                                                           */
   /* ------------------------------------------------------------------------ */
 
-  const weatherSymbol = useCallback(
-    (code?: number) => {
-      switch (code) {
-        case 0:
-          return '☀️';
+  const weatherSymbol = useCallback((code?: number) => {
+    switch (code) {
+      case 0:
+        return '☀️';
 
-        case 1:
-        case 2:
-          return '🌤️';
+      case 1:
+      case 2:
+        return '🌤️';
 
-        case 3:
-          return '☁️';
+      case 3:
+        return '☁️';
 
-        case 45:
-        case 48:
-          return '🌫️';
+      case 45:
+      case 48:
+        return '🌫️';
 
-        case 51:
-        case 53:
-        case 55:
-        case 56:
-        case 57:
-          return '🌦️';
+      case 51:
+      case 53:
+      case 55:
+      case 56:
+      case 57:
+        return '🌦️';
 
-        case 61:
-        case 63:
-        case 65:
-        case 80:
-        case 81:
-        case 82:
-          return '🌧️';
+      case 61:
+      case 63:
+      case 65:
+      case 80:
+      case 81:
+      case 82:
+        return '🌧️';
 
-        case 66:
-        case 67:
-          return '🌧️';
+      case 66:
+      case 67:
+        return '🌧️';
 
-        case 71:
-        case 73:
-        case 75:
-        case 77:
-        case 85:
-        case 86:
-          return '🌨️';
+      case 71:
+      case 73:
+      case 75:
+      case 77:
+      case 85:
+      case 86:
+        return '🌨️';
 
-        case 95:
-        case 96:
-        case 99:
-          return '⛈️';
+      case 95:
+      case 96:
+      case 99:
+        return '⛈️';
 
-        default:
-          return '🌤️';
-      }
-    },
-    [],
-  );
+      default:
+        return '🌤️';
+    }
+  }, []);
 
   /* ------------------------------------------------------------------------ */
   /* Wind direction                                                           */
   /* ------------------------------------------------------------------------ */
 
-  const getWindDirection = useCallback(
-    (degrees?: number) => {
-      if (
-        degrees === undefined ||
-        degrees === null
-      ) {
-        return '--';
-      }
+  const getWindDirection = useCallback((degrees?: number) => {
+    if (degrees === undefined || degrees === null) {
+      return '--';
+    }
 
-      const directions = [
-        'N',
-        'NE',
-        'E',
-        'SE',
-        'S',
-        'SW',
-        'W',
-        'NW',
-      ];
+    const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
-      const index =
-        Math.round(degrees / 45) %
-        8;
+    const index = Math.round(degrees / 45) % 8;
 
-      return directions[index];
-    },
-    [],
-  );
+    return directions[index];
+  }, []);
 
   /* ------------------------------------------------------------------------ */
   /* Format updated time                                                      */
@@ -566,13 +668,10 @@ const HomeScreen: React.FC = () => {
       return '';
     }
 
-    return lastUpdated.toLocaleTimeString(
-      [],
-      {
-        hour: '2-digit',
-        minute: '2-digit',
-      },
-    );
+    return lastUpdated.toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   }, [lastUpdated]);
 
   /* ------------------------------------------------------------------------ */
@@ -581,74 +680,123 @@ const HomeScreen: React.FC = () => {
 
   const today = dailyWeather[0];
 
-  const temperature =
-    weather?.temperature;
+  const temperature = weather?.temperature;
 
-  const feelsLike =
-    weather?.feelsLike;
+  const feelsLike = weather?.feelsLike;
 
-  const humidity =
-    weather?.humidity;
+  const humidity = weather?.humidity;
 
-  const windSpeed =
-    weather?.windSpeed;
+  const windSpeed = weather?.windSpeed;
 
-  const windDirection =
-    weather?.windDirection;
+  const windDirection = weather?.windDirection;
 
-  const weatherCode =
-    weather?.weatherCode;
+  const weatherCode = weather?.weatherCode;
 
-  const rainProbability =
-    today?.precipitationProbabilityMax ??
-    0;
+  const rainProbability = today?.precipitationProbabilityMax;
 
-  const rainAmount =
-    today?.precipitationSum ??
-    0;
+  const rainAmount = today?.precipitationSum;
 
-  const maxTemperature =
-    today?.temperature2mMax;
+  const maxTemperature = today?.temperature2mMax;
 
-  const minTemperature =
-    today?.temperature2mMin;
+  const minTemperature = today?.temperature2mMin;
+
+  const displayedActivities = useMemo(
+    () =>
+      [...recentActivities]
+        .sort(
+          (first, second) =>
+            new Date(second.date).getTime() - new Date(first.date).getTime(),
+        )
+        .slice(0, 3),
+    [recentActivities],
+  );
+
+  const assistantContext = useMemo<AiContext>(
+    () => ({
+      farm: farm
+        ? {
+            name: farm.name,
+            address: farm.address,
+            district: farm.district,
+            area: farm.area?.value ?? farm.size,
+            areaUnit: farm.area?.unit ?? farm.sizeUnit,
+          }
+        : undefined,
+      weather: buildWeatherContext(weather, today),
+      soil: soil ?? undefined,
+    }),
+    [farm, soil, today, weather],
+  );
+
+  useEffect(() => {
+    if (!farm || !weather || soilFarmId !== farm._id) {
+      return;
+    }
+
+    let active = true;
+    setAdviceLoading(true);
+    setAdviceError(null);
+    getDailyFarmAdvice(assistantContext, language)
+      .then(result => {
+        if (active) {
+          setDailyAdvice(result.advice);
+        }
+      })
+      .catch(adviceLoadError => {
+        if (active) {
+          setDailyAdvice(null);
+          const message =
+            adviceLoadError instanceof Error
+              ? adviceLoadError.message
+              : 'Unable to load farming suggestions right now.';
+          setAdviceError(
+            /AI assistant is not configured/i.test(message)
+              ? 'AI is not enabled on the deployed backend yet. Add GEMINI_API_KEY to its environment settings and redeploy.'
+              : message,
+          );
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setAdviceLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [adviceRequestId, assistantContext, farm, language, soilFarmId, weather]);
 
   /* ------------------------------------------------------------------------ */
   /* Compact planning message                                                 */
   /* ------------------------------------------------------------------------ */
 
   const planningMessage = useMemo(() => {
-    const calmHour =
-      hourlyWeather.find(
-        hour =>
-          (hour.precipitationProbability ??
-            100) < 40 &&
-          (hour.windSpeed10m ??
-            999) < 20,
-      );
+    const calmHour = hourlyWeather.find(
+      hour =>
+        (hour.precipitationProbability ?? 100) < 40 &&
+        (hour.windSpeed10m ?? 999) < 20,
+    );
 
     if (calmHour?.time) {
-      const date =
-        new Date(calmHour.time);
+      const date = new Date(calmHour.time);
 
-      return `A calmer period may be around ${date.toLocaleTimeString(
-        [],
-        {
-          hour: '2-digit',
-          minute: '2-digit',
-        },
-      )}.`;
+      return `A calmer period may be around ${date.toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      })}.`;
     }
 
-    if (rainProbability >= 60) {
+    if (rainProbability !== undefined && rainProbability >= 60) {
       return 'Rain is possible today. Plan outdoor farm work carefully.';
     }
 
-    return 'Conditions look fairly settled. Good time to review your farm activities.';
-  }, [
-    hourlyWeather,
-    rainProbability,
-  ]);
+    if (!weather) {
+      return 'Weather data is unavailable, so a farm work recommendation cannot be made yet.';
+    }
+
+    return 'Review the forecast before planning outdoor farm work.';
+  }, [hourlyWeather, rainProbability, weather]);
 
   /* ------------------------------------------------------------------------ */
   /* Weather status                                                           */
@@ -673,10 +821,27 @@ const HomeScreen: React.FC = () => {
       label: 'LIVE',
       style: styles.statusLive,
     };
-  }, [
-    isOffline,
-    weatherCached,
-  ]);
+  }, [isOffline, weatherCached]);
+
+  const navigateToFarm = () =>
+    tabsNavigation?.navigate('Farm', {screen: 'FarmMap'});
+  const navigateToAddFarm = () =>
+    tabsNavigation?.navigate('Farm', {screen: 'CreateFarm', params: {}});
+  const navigateToRecords = () =>
+    tabsNavigation?.navigate('Activities', {screen: 'RecordsHome'});
+  const navigateToCropRecords = () =>
+    tabsNavigation?.navigate('Activities', {
+      screen: 'RecordsHome',
+      params: {section: 'crops'},
+    });
+  const navigateToHarvestRecords = () =>
+    tabsNavigation?.navigate('Activities', {
+      screen: 'RecordsHome',
+      params: {section: 'harvests'},
+    });
+  const navigateToActivityLog = () =>
+    tabsNavigation?.navigate('Activities', {screen: 'ActivityLog'});
+  const navigateToMarket = () => tabsNavigation?.navigate('Marketplace');
 
   /* ------------------------------------------------------------------------ */
   /* Render                                                                   */
@@ -684,435 +849,502 @@ const HomeScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar
-        barStyle="dark-content"
-        backgroundColor={COLORS.background}
-      />
-
+      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.dashboardContent,
+          Platform.OS === 'web' && styles.webDashboardContent,
+          {paddingTop: Math.max(insets.top + 8, 18)},
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => loadWeather(true)}
+            onRefresh={() => {
+              void refreshHome();
+            }}
             tintColor={COLORS.primary}
           />
-        }
-      >
-        {/* ---------------------------------------------------------------- */}
-        {/* Header                                                            */}
-        {/* ---------------------------------------------------------------- */}
-
-        <View
-          style={[
-            styles.header,
-            {paddingTop: Math.max(insets.top + 12, 24)},
-          ]}>
-          <View>
-            <Text style={styles.brand}>
-              FIELD FUSSION
+        }>
+        <View style={styles.dashboardWelcome}>
+          <View style={styles.dashboardWelcomeCopy}>
+            <Text style={styles.welcomeEyebrow}>Oli otya (Welcome)</Text>
+            <Text style={styles.welcomeName} numberOfLines={1}>
+              {firstName}
             </Text>
-
-            <Text style={styles.tagline}>
-              Smart farming, simplified
-            </Text>
+            <View style={styles.welcomeMeta}>
+              <Icon
+                name="map-marker-outline"
+                size={15}
+                color={COLORS.secondaryText}
+              />
+              <Text style={styles.welcomeMetaText} numberOfLines={1}>
+                {farm?.district || farm?.address || 'Uganda'}
+                {email ? ` · ${email}` : ''}
+              </Text>
+            </View>
           </View>
-
           <Pressable
-            style={styles.profileButton}
-          >
-            <Text style={styles.profileText}>
-              {firstName.charAt(0).toUpperCase()}
+            accessibilityRole="button"
+            accessibilityLabel={`Current weather: ${weather ? `${Math.round(temperature ?? 0)} degrees, ${weatherDescription(weatherCode)}` : loading ? 'loading' : 'unavailable'}; ${weatherStatus.label}. Feels like ${Math.round(feelsLike ?? 0)} degrees; humidity ${Math.round(humidity ?? 0)} percent; wind ${Math.round(windSpeed ?? 0)} kilometers per hour ${getWindDirection(windDirection)}; high ${maxTemperature ?? '--'}, low ${minTemperature ?? '--'}, expected rain ${rainAmount ?? '--'} millimeters. Updated ${updatedText || 'not yet'}.`}
+            onPress={() => navigation.navigate('Weather')}
+            style={styles.weatherPill}>
+            <View style={styles.weatherPillTop}>
+              <Text style={styles.weatherPillIcon}>
+                {weatherSymbol(weatherCode)}
+              </Text>
+              <Text style={styles.weatherPillTemperature}>
+                {weather ? `${Math.round(temperature ?? 0)}°C` : '--°C'}
+              </Text>
+            </View>
+            <Text style={styles.weatherPillRain}>
+              {loading && !weather
+                ? 'Updating forecast'
+                : rainProbability !== undefined
+                  ? `${Math.round(rainProbability)}% Rain Prob`
+                  : 'Weather'}
             </Text>
           </Pressable>
         </View>
 
-        {/* ---------------------------------------------------------------- */}
-        {/* Greeting                                                          */}
-        {/* ---------------------------------------------------------------- */}
-
-        <View style={styles.greetingSection}>
-          <Text style={styles.greeting}>
-            {greeting},
-          </Text>
-
-          <Text style={styles.userName}>
-            {firstName} 👋
-          </Text>
-
-          <Text style={styles.greetingSubtitle}>
-            Here is what is happening with your farm today.
-          </Text>
-        </View>
-
-        {/* ---------------------------------------------------------------- */}
-        {/* Weather                                                           */}
-        {/* ---------------------------------------------------------------- */}
-
-        <View style={styles.weatherCard}>
-          <View style={styles.weatherHeader}>
-            <View>
-              <Text style={styles.weatherLabel}>
-                CURRENT LOCATION
-              </Text>
-
-              <Text style={styles.weatherLocation}>
-                Local weather
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.statusBadge,
-                weatherStatus.style,
-              ]}
-            >
-              <Text style={styles.statusText}>
-                {weatherStatus.label}
-              </Text>
-            </View>
-          </View>
-
-          {loading && !weather ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator
-                size="large"
-                color={COLORS.primary}
-              />
-
-              <Text style={styles.loadingText}>
-                Loading weather...
-              </Text>
-            </View>
-          ) : weather ? (
-            <>
-              <View style={styles.mainWeather}>
-                <Text style={styles.weatherIcon}>
-                  {weatherSymbol(weatherCode)}
-                </Text>
-
-                <View style={styles.temperatureContainer}>
-                  <Text style={styles.temperature}>
-                    {Math.round(
-                      temperature ?? 0,
-                    )}
-                    °
-                  </Text>
-
-                  <Text style={styles.weatherDescription}>
-                    {weatherDescription(weatherCode)}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.weatherSubInfo}>
-                <Text style={styles.feelsLike}>
-                  Feels like{' '}
-                  {Math.round(
-                    feelsLike ?? 0,
-                  )}
-                  °
-                </Text>
-
-                {updatedText ? (
-                  <Text style={styles.updatedText}>
-                    Updated {updatedText}
-                  </Text>
-                ) : null}
-              </View>
-
-              {/* ---------------------------------------------------------- */}
-              {/* Weather metrics                                            */}
-              {/* ---------------------------------------------------------- */}
-
-              <View style={styles.metricsRow}>
-                <WeatherMetric
-                  icon="💧"
-                  label="Humidity"
-                  value={`${Math.round(
-                    humidity ?? 0,
-                  )}%`}
-                />
-
-                <WeatherMetric
-                  icon="🌬️"
-                  label="Wind"
-                  value={`${Math.round(
-                    windSpeed ?? 0,
-                  )} km/h`}
-                />
-
-                <WeatherMetric
-                  icon="🧭"
-                  label="Direction"
-                  value={getWindDirection(
-                    windDirection,
-                  )}
-                />
-              </View>
-
-              {/* ---------------------------------------------------------- */}
-              {/* Forecast button                                             */}
-              {/* ---------------------------------------------------------- */}
-
-              <Pressable
-                style={styles.forecastButton}
-                onPress={() =>
-                  navigation.navigate(
-                    'Weather',
-                  )
-                }
-              >
-                <Text style={styles.forecastButtonText}>
-                  View full forecast
-                </Text>
-
-                <Text style={styles.forecastArrow}>
-                  →
-                </Text>
-              </Pressable>
-            </>
-          ) : (
-            <View style={styles.errorContainer}>
-              <Text style={styles.errorIcon}>
-                ☁️
-              </Text>
-
-              <Text style={styles.errorTitle}>
-                Weather unavailable
-              </Text>
-
-              <Text style={styles.errorText}>
-                {error ||
-                  'We could not load the latest weather information.'}
-              </Text>
-
-              <Pressable
-                style={styles.retryButton}
-                onPress={() =>
-                  loadWeather(true)
-                }
-              >
-                <Text style={styles.retryButtonText}>
-                  Try again
-                </Text>
-              </Pressable>
-            </View>
-          )}
-        </View>
-
-        {/* ---------------------------------------------------------------- */}
-        {/* Today summary                                                     */}
-        {/* ---------------------------------------------------------------- */}
-
-        <SectionTitle
-          title="Today's outlook"
-          action="Full forecast"
-          onPress={() =>
-            navigation.navigate(
-              'Weather',
-            )
-          }
-        />
-
-        <View style={styles.outlookCard}>
-          <WeatherStat
-            icon="🌡️"
-            label="High"
-            value={
-              maxTemperature !== undefined
-                ? `${Math.round(
-                    maxTemperature,
-                  )}°`
-                : '--'
-            }
-          />
-
-          <WeatherStat
-            icon="❄️"
-            label="Low"
-            value={
-              minTemperature !== undefined
-                ? `${Math.round(
-                    minTemperature,
-                  )}°`
-                : '--'
-            }
-          />
-
-          <WeatherStat
-            icon="🌧️"
-            label="Rain chance"
-            value={`${Math.round(
-              rainProbability,
-            )}%`}
-          />
-
-          <WeatherStat
-            icon="💧"
-            label="Expected rain"
-            value={`${Number(
-              rainAmount,
-            ).toFixed(1)} mm`}
-          />
-        </View>
-
-        {/* ---------------------------------------------------------------- */}
-        {/* Farm planning                                                     */}
-        {/* ---------------------------------------------------------------- */}
-
-        <SectionTitle
-          title="Farm planning"
-        />
-
-        <View style={styles.planningCard}>
-          <View style={styles.planningIcon}>
-            <Text style={styles.planningIconText}>
-              🌱
+        {isOffline ? (
+          <View style={styles.dashboardOfflineNotice}>
+            <Icon name="wifi-off" size={18} color={COLORS.warning} />
+            <Text style={styles.dashboardOfflineText}>
+              Offline mode · showing saved information where available
             </Text>
           </View>
+        ) : null}
 
-          <View style={styles.planningContent}>
-            <Text style={styles.planningTitle}>
-              Today's planning window
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => navigation.navigate('Weather')}
+          style={({pressed}) => [
+            styles.opportunityCard,
+            pressed && styles.dashboardPressed,
+          ]}>
+          <View style={styles.opportunityIcon}>
+            <Icon
+              name="weather-partly-rainy"
+              size={25}
+              color={COLORS.primary}
+            />
+          </View>
+          <View style={styles.opportunityCopy}>
+            <View style={styles.opportunityMeta}>
+              <Text style={styles.opportunityEyebrow}>Farming Opportunity</Text>
+              <Text style={styles.opportunityHint}>Tap for details</Text>
+            </View>
+            <Text style={styles.opportunityTitle}>
+              {rainProbability !== undefined && rainProbability >= 60
+                ? 'Rain in the forecast'
+                : 'Plan your farm work'}
             </Text>
-
-            <Text style={styles.planningText}>
+            <Text style={styles.opportunityBody} numberOfLines={3}>
               {planningMessage}
             </Text>
           </View>
-        </View>
-
-        {/* ---------------------------------------------------------------- */}
-        {/* My Farm                                                           */}
-        {/* ---------------------------------------------------------------- */}
-
-        <SectionTitle
-          title="My farm"
-          action="View farm"
-          onPress={() =>
-            navigation
-              .getParent()
-              ?.navigate('FarmMap' as never)
-          }
-        />
+        </Pressable>
+        {adviceError ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setAdviceRequestId(current => current + 1)}
+            style={styles.aiRetryButton}>
+            <Text style={styles.aiRetryText}>Try AI advice again</Text>
+          </Pressable>
+        ) : null}
 
         <Pressable
-          style={styles.farmCard}
+          accessibilityRole="button"
           onPress={() =>
-            navigation
-              .getParent()
-              ?.navigate('FarmMap' as never)
+            navigation.navigate('Assistant', {context: assistantContext})
           }
-        >
-          <View style={styles.farmIconContainer}>
-            <Text style={styles.farmIcon}>
-              🌾
-            </Text>
+          style={({pressed}) => [
+            styles.aiDashboardCard,
+            pressed && styles.dashboardPressed,
+          ]}>
+          <View style={styles.aiDashboardIcon}>
+            <Icon name="creation" size={24} color={COLORS.primary} />
           </View>
-
-          <View style={styles.farmInfo}>
-            <Text style={styles.farmName}>
-              My Farm
+          <View style={styles.aiDashboardCopy}>
+            <View style={styles.aiDashboardHeading}>
+              <Text style={styles.aiDashboardTitle}>Ask AI Agronomist</Text>
+              <Text style={styles.aiPersonalizedBadge}>Personalized</Text>
+            </View>
+            <Text style={styles.aiDashboardSubtitle} numberOfLines={2}>
+              {adviceLoading
+                ? "Preparing today's farm advice…"
+                : dailyAdvice ||
+                  adviceError ||
+                  'Consultations and history for your farm'}
             </Text>
-
-            <Text style={styles.farmLocation}>
-              Add your farm location
-            </Text>
-
-            <Text style={styles.farmHint}>
-              Create your farm and map its boundary
-            </Text>
+            {soilLoading ? (
+              <Text style={styles.aiSoilHint}>
+                Checking regional soil data…
+              </Text>
+            ) : soil ? (
+              <Text style={styles.aiSoilHint} numberOfLines={2}>
+                Soil estimate: {soil.texture} · pH {soil.pH}
+              </Text>
+            ) : soilError ? (
+              <Text style={styles.aiSoilHint} numberOfLines={2}>
+                {soilError}
+              </Text>
+            ) : null}
           </View>
-
-          <Text style={styles.chevron}>
-            ›
-          </Text>
+          <View style={styles.aiOpenButton}>
+            <Text style={styles.aiOpenText}>Open</Text>
+            <Icon name="arrow-right" size={17} color={COLORS.primary} />
+          </View>
         </Pressable>
 
-        {/* ---------------------------------------------------------------- */}
-        {/* Quick actions                                                     */}
-        {/* ---------------------------------------------------------------- */}
-
-        <SectionTitle
-          title="Quick actions"
-        />
-
-        <View style={styles.quickActions}>
-          <QuickAction
-            icon="📋"
-            title="Add record"
-            subtitle="Farm activity"
-          />
-
-          <QuickAction
-            icon="📍"
-            title="Farm map"
-            subtitle="View location"
-            onPress={() =>
-              navigation
-                .getParent()
-                ?.navigate('FarmMap' as never)
+        <View style={styles.dashboardStats}>
+          <DashboardStat
+            icon="layers-outline"
+            label="Farms"
+            value={farmLoading ? '—' : String(farmCount)}
+            detail={
+              farmError
+                ? 'Farm data unavailable'
+                : totalFarmAcres > 0
+                  ? `${totalFarmAcres.toFixed(2)} Acres`
+                  : farmCount === 1
+                    ? '1 farm saved'
+                    : 'Your farm locations'
             }
+            onPress={navigateToFarm}
           />
-
-          <QuickAction
-            icon="☁️"
-            title="Forecast"
-            subtitle="7-day weather"
-            onPress={() =>
-              navigation.navigate(
-                'Weather',
-              )
+          <DashboardStat
+            icon="sprout"
+            label="Crops"
+            value={
+              dashboardDataLoading || dashboardDataErrors.crops
+                ? '—'
+                : String(crops.length)
             }
+            detail={
+              dashboardDataLoading
+                ? 'Loading records…'
+                : dashboardDataErrors.crops
+                  ? 'Records unavailable'
+                  : `${crops.length} In Production`
+            }
+            onPress={navigateToRecords}
           />
-
-          <QuickAction
-            icon="🔄"
-            title="Refresh"
-            subtitle="Update weather"
-            onPress={() =>
-              loadWeather(true)
+          <DashboardStat
+            icon="basket-outline"
+            label="Harvest"
+            value={
+              dashboardDataLoading || dashboardDataErrors.harvests
+                ? '—'
+                : String(harvests.length)
             }
+            detail={
+              dashboardDataLoading
+                ? 'Loading records…'
+                : dashboardDataErrors.harvests
+                  ? 'Records unavailable'
+                  : 'Recorded'
+            }
+            onPress={navigateToHarvestRecords}
+          />
+        </View>
+        {farmError ? (
+          <View style={styles.infoNotice}>
+            <Text style={styles.infoIcon}>ℹ️</Text>
+            <Text style={styles.infoText}>
+              Farm details could not be loaded: {farmError}
+            </Text>
+          </View>
+        ) : null}
+
+        <View style={styles.dashboardSectionHeading}>
+          <Text style={styles.dashboardSectionTitle}>Quick Actions</Text>
+          <Text style={styles.dashboardSectionHint}>Touch to start</Text>
+        </View>
+        <View style={styles.dashboardQuickActions}>
+          <DashboardQuickAction
+            icon="plus"
+            label="Add Farm"
+            tint={COLORS.successSoft}
+            iconColor={COLORS.success}
+            onPress={navigateToAddFarm}
+          />
+          <DashboardQuickAction
+            icon="calendar-check-outline"
+            label="Activity"
+            tint={COLORS.blueSoft}
+            iconColor={COLORS.blue}
+            onPress={navigateToActivityLog}
+          />
+          <DashboardQuickAction
+            icon="sprout"
+            label="Add Crop"
+            tint="#FFF5DD"
+            iconColor="#A85B13"
+            onPress={navigateToCropRecords}
+          />
+          <DashboardQuickAction
+            icon="barley"
+            label="Harvest"
+            tint="#F3EAFE"
+            iconColor="#7C3AED"
+            onPress={navigateToHarvestRecords}
           />
         </View>
 
-        {/* ---------------------------------------------------------------- */}
-        {/* Offline notice                                                    */}
-        {/* ---------------------------------------------------------------- */}
-
-        {isOffline && (
-          <View style={styles.offlineNotice}>
-            <Text style={styles.offlineIcon}>
-              📡
+        <Pressable
+          accessibilityRole="button"
+          onPress={navigateToMarket}
+          style={({pressed}) => [
+            styles.logisticsCard,
+            pressed && styles.dashboardPressed,
+          ]}>
+          <View style={styles.logisticsIcon}>
+            <Icon name="truck-outline" size={25} color={COLORS.blue} />
+          </View>
+          <View style={styles.logisticsCopy}>
+            <View style={styles.logisticsHeading}>
+              <Text style={styles.logisticsTitle}>Orders & logistics</Text>
+              <Text style={styles.logisticsStatus}>Marketplace</Text>
+            </View>
+            <Text style={styles.logisticsSubtitle}>
+              Browse the marketplace to find produce and farm supplies.
             </Text>
+          </View>
+          <Icon name="chevron-right" size={23} color={COLORS.mutedText} />
+        </Pressable>
 
-            <View style={styles.offlineContent}>
-              <Text style={styles.offlineTitle}>
-                You are offline
+        <View style={styles.dashboardSectionHeading}>
+          <Text style={styles.dashboardSectionTitle}>
+            Active Crops
+            {dashboardDataLoading || dashboardDataErrors.crops
+              ? ''
+              : ` (${crops.length})`}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={navigateToRecords}
+            style={styles.dashboardSectionAction}>
+            <Text style={styles.dashboardSectionActionText}>View All</Text>
+            <Icon name="chevron-right" size={18} color={COLORS.primaryLight} />
+          </Pressable>
+        </View>
+        {dashboardDataLoading ? (
+          <View style={styles.dashboardEmptyCard}>
+            <View style={styles.dashboardEmptyCopy}>
+              <Text style={styles.dashboardEmptyTitle}>
+                Loading crop records…
               </Text>
-
-              <Text style={styles.offlineText}>
-                Weather is showing your last saved information.
+            </View>
+          </View>
+        ) : dashboardDataErrors.crops ? (
+          <View style={styles.dashboardEmptyCard}>
+            <Icon
+              name="alert-circle-outline"
+              size={23}
+              color={COLORS.warning}
+            />
+            <View style={styles.dashboardEmptyCopy}>
+              <Text style={styles.dashboardEmptyTitle}>
+                Crop records unavailable
+              </Text>
+              <Text style={styles.dashboardEmptyText}>
+                {dashboardDataErrors.crops}
+              </Text>
+            </View>
+          </View>
+        ) : crops.length > 0 ? (
+          crops.slice(0, 4).map(crop => (
+            <Pressable
+              key={crop._id}
+              accessibilityRole="button"
+              onPress={navigateToRecords}
+              style={({pressed}) => [
+                styles.cropDashboardCard,
+                pressed && styles.dashboardPressed,
+              ]}>
+              <View style={styles.cropDashboardHeading}>
+                <View style={styles.cropDashboardCopy}>
+                  <Text style={styles.cropDashboardName}>{crop.cropType}</Text>
+                  <Text style={styles.cropDashboardSubtitle} numberOfLines={2}>
+                    {getFarmName(crop.farmId)}
+                    {crop.variety ? ` · ${crop.variety}` : ''}
+                  </Text>
+                </View>
+                <Text style={styles.cropStageBadge}>{crop.stage}</Text>
+              </View>
+              <View style={styles.cropDashboardMeta}>
+                <Text style={styles.cropDashboardStage}>
+                  Planted {crop.plantedDate}
+                  {crop.areaAcres ? ` · ${crop.areaAcres} acres` : ''}
+                </Text>
+              </View>
+            </Pressable>
+          ))
+        ) : (
+          <View style={styles.dashboardEmptyCard}>
+            <Icon name="sprout-outline" size={23} color={COLORS.primaryLight} />
+            <View style={styles.dashboardEmptyCopy}>
+              <Text style={styles.dashboardEmptyTitle}>
+                No crop batches yet
+              </Text>
+              <Text style={styles.dashboardEmptyText}>
+                Register your crops to keep their growth details together.
               </Text>
             </View>
           </View>
         )}
 
-        {/* ---------------------------------------------------------------- */}
-        {/* Error notice                                                      */}
-        {/* ---------------------------------------------------------------- */}
+        <View style={styles.marketHighlightCard}>
+          <View style={styles.marketHighlightHeader}>
+            <View style={styles.marketHighlightTitleRow}>
+              <Icon
+                name="storefront-outline"
+                size={21}
+                color={COLORS.onPrimary}
+              />
+              <Text style={styles.marketHighlightTitle}>
+                Marketplace Listings
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={navigateToMarket}
+              style={styles.marketHighlightLink}>
+              <Text style={styles.marketHighlightLinkText}>Enter Market →</Text>
+            </Pressable>
+          </View>
+          <Text style={styles.marketPreviewNote}>
+            {dashboardDataErrors.marketplace ??
+              (dashboardDataLoading
+                ? 'Loading current listings…'
+                : marketProducts.length > 0
+                  ? 'Listings and prices from the marketplace'
+                  : 'No marketplace listings available yet.')}
+          </Text>
+          {marketProducts.length > 0 ? (
+            <View style={styles.marketHighlightItems}>
+              {marketProducts.slice(0, 2).map((product, index) => (
+                <React.Fragment key={product._id}>
+                  {index > 0 ? (
+                    <View style={styles.marketHighlightDivider} />
+                  ) : null}
+                  <View style={styles.marketHighlightItem}>
+                    <Text
+                      style={styles.marketHighlightProduct}
+                      numberOfLines={1}>
+                      {product.title}
+                      {product.sellerDistrict
+                        ? ` (${product.sellerDistrict})`
+                        : ''}
+                    </Text>
+                    <Text style={styles.marketHighlightPrice}>
+                      UGX{' '}
+                      {new Intl.NumberFormat('en-UG', {
+                        maximumFractionDigits: 0,
+                      }).format(product.priceUGX)}{' '}
+                      / {product.unit}
+                    </Text>
+                  </View>
+                </React.Fragment>
+              ))}
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.dashboardSectionHeading}>
+          <Text style={styles.dashboardSectionTitle}>
+            Recent Farm Activities
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={navigateToActivityLog}
+            style={styles.dashboardSectionAction}>
+            <Text style={styles.dashboardSectionActionText}>
+              All Activities
+            </Text>
+          </Pressable>
+        </View>
+        {dashboardDataLoading ? (
+          <View style={styles.recentActivityEmpty}>
+            <View style={styles.recentActivityCopy}>
+              <Text style={styles.recentActivityTitle}>
+                Loading farm activities…
+              </Text>
+            </View>
+          </View>
+        ) : dashboardDataErrors.activities ? (
+          <View style={styles.recentActivityEmpty}>
+            <View style={styles.recentActivityIcon}>
+              <Icon
+                name="alert-circle-outline"
+                size={22}
+                color={COLORS.warning}
+              />
+            </View>
+            <View style={styles.recentActivityCopy}>
+              <Text style={styles.recentActivityTitle}>
+                Activities unavailable
+              </Text>
+              <Text style={styles.recentActivitySubtitle}>
+                {dashboardDataErrors.activities}
+              </Text>
+            </View>
+          </View>
+        ) : displayedActivities.length > 0 ? (
+          displayedActivities.map(activity => (
+            <Pressable
+              key={activity._id}
+              accessibilityRole="button"
+              onPress={navigateToActivityLog}
+              style={styles.recentActivityEmpty}>
+              <View style={styles.recentActivityIcon}>
+                <Icon
+                  name="clipboard-text-clock-outline"
+                  size={22}
+                  color={COLORS.primary}
+                />
+              </View>
+              <View style={styles.recentActivityCopy}>
+                <Text style={styles.recentActivityTitle}>
+                  {activity.title || activity.type}
+                </Text>
+                <Text style={styles.recentActivitySubtitle}>
+                  {activity.type} · {activity.date}
+                </Text>
+              </View>
+              <Icon name="chevron-right" size={22} color={COLORS.mutedText} />
+            </Pressable>
+          ))
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            onPress={navigateToActivityLog}
+            style={styles.recentActivityEmpty}>
+            <View style={styles.recentActivityIcon}>
+              <Icon
+                name="clipboard-text-clock-outline"
+                size={22}
+                color={COLORS.primary}
+              />
+            </View>
+            <View style={styles.recentActivityCopy}>
+              <Text style={styles.recentActivityTitle}>
+                Record your latest farm activity
+              </Text>
+              <Text style={styles.recentActivitySubtitle}>
+                No activities have been recorded yet.
+              </Text>
+            </View>
+            <Icon name="chevron-right" size={22} color={COLORS.mutedText} />
+          </Pressable>
+        )}
 
         {error && weather && !isOffline ? (
           <View style={styles.infoNotice}>
-            <Text style={styles.infoIcon}>
-              ℹ️
-            </Text>
-
-            <Text style={styles.infoText}>
-              {error}
-            </Text>
+            <Text style={styles.infoIcon}>ℹ️</Text>
+            <Text style={styles.infoText}>{error}</Text>
           </View>
         ) : null}
       </ScrollView>
@@ -1120,157 +1352,625 @@ const HomeScreen: React.FC = () => {
   );
 };
 
-/* ========================================================================== */
-/* Section Title                                                              */
-/* ========================================================================== */
-
-type SectionTitleProps = {
-  title: string;
-  action?: string;
-  onPress?: () => void;
-};
-
-const SectionTitle: React.FC<
-  SectionTitleProps
-> = ({
-  title,
-  action,
-  onPress,
-}) => {
-  return (
-    <View style={styles.sectionHeader}>
-      <Text style={styles.sectionTitle}>
-        {title}
-      </Text>
-
-      {action && onPress ? (
-        <Pressable onPress={onPress}>
-          <Text style={styles.sectionAction}>
-            {action}
-          </Text>
-        </Pressable>
-      ) : null}
-    </View>
-  );
-};
-
-/* ========================================================================== */
-/* Weather Metric                                                             */
-/* ========================================================================== */
-
-type WeatherMetricProps = {
-  icon: string;
+type DashboardStatProps = {
+  icon: React.ComponentProps<typeof Icon>['name'];
   label: string;
   value: string;
+  detail: string;
+  onPress: () => void;
 };
 
-const WeatherMetric: React.FC<
-  WeatherMetricProps
-> = ({
+const DashboardStat: React.FC<DashboardStatProps> = ({
   icon,
   label,
   value,
-}) => {
-  return (
-    <View style={styles.weatherMetric}>
-      <Text style={styles.weatherMetricIcon}>
-        {icon}
-      </Text>
-
-      <Text style={styles.weatherMetricValue}>
-        {value}
-      </Text>
-
-      <Text style={styles.weatherMetricLabel}>
-        {label}
-      </Text>
+  detail,
+  onPress,
+}) => (
+  <Pressable
+    accessibilityRole="button"
+    onPress={onPress}
+    style={({pressed}) => [
+      styles.dashboardStat,
+      pressed && styles.dashboardPressed,
+    ]}>
+    <View style={styles.dashboardStatHeading}>
+      <Text style={styles.dashboardStatLabel}>{label}</Text>
+      <Icon name={icon} size={19} color={COLORS.primaryLight} />
     </View>
-  );
-};
+    <Text style={styles.dashboardStatValue} numberOfLines={1}>
+      {value}
+    </Text>
+    <Text style={styles.dashboardStatDetail} numberOfLines={1}>
+      {detail}
+    </Text>
+  </Pressable>
+);
 
-/* ========================================================================== */
-/* Weather Stat                                                               */
-/* ========================================================================== */
-
-type WeatherStatProps = {
-  icon: string;
+type DashboardQuickActionProps = {
+  icon: React.ComponentProps<typeof Icon>['name'];
   label: string;
-  value: string;
+  tint: string;
+  iconColor: string;
+  onPress: () => void;
 };
 
-const WeatherStat: React.FC<
-  WeatherStatProps
-> = ({
+const DashboardQuickAction: React.FC<DashboardQuickActionProps> = ({
   icon,
   label,
-  value,
-}) => {
-  return (
-    <View style={styles.weatherStat}>
-      <Text style={styles.weatherStatIcon}>
-        {icon}
-      </Text>
-
-      <Text style={styles.weatherStatValue}>
-        {value}
-      </Text>
-
-      <Text style={styles.weatherStatLabel}>
-        {label}
-      </Text>
-    </View>
-  );
-};
-
-/* ========================================================================== */
-/* Quick Action                                                               */
-/* ========================================================================== */
-
-type QuickActionProps = {
-  icon: string;
-  title: string;
-  subtitle: string;
-  onPress?: () => void;
-};
-
-const QuickAction: React.FC<
-  QuickActionProps
-> = ({
-  icon,
-  title,
-  subtitle,
+  tint,
+  iconColor,
   onPress,
-}) => {
-  return (
-    <Pressable
-      style={({ pressed }) => [
-        styles.quickAction,
-        pressed && styles.quickActionPressed,
-      ]}
-      onPress={onPress}
-    >
-      <View style={styles.quickActionIcon}>
-        <Text style={styles.quickActionIconText}>
-          {icon}
-        </Text>
-      </View>
-
-      <Text style={styles.quickActionTitle}>
-        {title}
-      </Text>
-
-      <Text style={styles.quickActionSubtitle}>
-        {subtitle}
-      </Text>
-    </Pressable>
-  );
-};
+}) => (
+  <Pressable
+    accessibilityRole="button"
+    onPress={onPress}
+    style={({pressed}) => [
+      styles.dashboardQuickAction,
+      pressed && styles.dashboardPressed,
+    ]}>
+    <View style={[styles.dashboardQuickActionIcon, {backgroundColor: tint}]}>
+      <Icon name={icon} size={22} color={iconColor} />
+    </View>
+    <Text style={styles.dashboardQuickActionLabel} numberOfLines={1}>
+      {label}
+    </Text>
+  </Pressable>
+);
 
 /* ========================================================================== */
 /* Styles                                                                     */
 /* ========================================================================== */
 
 const styles = StyleSheet.create({
+  dashboardContent: {
+    paddingHorizontal: 18,
+    paddingBottom: 32,
+  },
+  webDashboardContent: {
+    alignSelf: 'center',
+    maxWidth: 1320,
+    width: '100%',
+  },
+  dashboardWelcome: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  dashboardWelcomeCopy: {
+    flex: 1,
+    marginRight: 10,
+    minWidth: 0,
+  },
+  welcomeEyebrow: {
+    color: COLORS.primaryLight,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  welcomeName: {
+    color: COLORS.text,
+    fontSize: 25,
+    fontWeight: '800',
+    marginTop: 1,
+  },
+  welcomeMeta: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    marginTop: 5,
+  },
+  welcomeMetaText: {
+    color: COLORS.secondaryText,
+    flex: 1,
+    fontSize: 11,
+    marginLeft: 3,
+  },
+  weatherPill: {
+    backgroundColor: COLORS.surface,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    borderWidth: 1,
+    minWidth: 106,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+  },
+  weatherPillTop: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+  },
+  weatherPillIcon: {
+    fontSize: 18,
+    marginRight: 5,
+  },
+  weatherPillTemperature: {
+    color: COLORS.text,
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  weatherPillRain: {
+    color: COLORS.secondaryText,
+    fontSize: 10,
+    fontWeight: '600',
+    marginTop: 2,
+    textAlign: 'center',
+  },
+  dashboardOfflineNotice: {
+    alignItems: 'center',
+    backgroundColor: COLORS.warningSoft,
+    borderRadius: 12,
+    flexDirection: 'row',
+    marginBottom: 12,
+    padding: 11,
+  },
+  dashboardOfflineText: {
+    color: COLORS.secondaryText,
+    flex: 1,
+    fontSize: 12,
+    marginLeft: 8,
+  },
+  opportunityCard: {
+    alignItems: 'center',
+    backgroundColor: '#FFF8E7',
+    borderColor: '#F1E3B5',
+    borderRadius: 18,
+    borderWidth: 1,
+    flexDirection: 'row',
+    marginBottom: 12,
+    padding: 14,
+    shadowColor: COLORS.shadow,
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  opportunityIcon: {
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+    borderRadius: 14,
+    height: 46,
+    justifyContent: 'center',
+    marginRight: 11,
+    width: 46,
+  },
+  opportunityCopy: {
+    flex: 1,
+  },
+  opportunityMeta: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  opportunityEyebrow: {
+    color: COLORS.primaryLight,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  opportunityHint: {
+    color: COLORS.mutedText,
+    fontSize: 9,
+  },
+  opportunityTitle: {
+    color: COLORS.text,
+    fontSize: 15,
+    fontWeight: '800',
+    marginTop: 6,
+  },
+  opportunityBody: {
+    color: COLORS.secondaryText,
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 3,
+  },
+  aiDashboardCard: {
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+    borderColor: COLORS.border,
+    borderRadius: 18,
+    borderWidth: 1,
+    flexDirection: 'row',
+    marginBottom: 14,
+    padding: 13,
+    shadowColor: COLORS.shadow,
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  aiDashboardIcon: {
+    alignItems: 'center',
+    backgroundColor: COLORS.primarySoft,
+    borderRadius: 14,
+    height: 46,
+    justifyContent: 'center',
+    marginRight: 10,
+    width: 46,
+  },
+  aiDashboardCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  aiDashboardHeading: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  aiDashboardTitle: {
+    color: COLORS.text,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  aiPersonalizedBadge: {
+    backgroundColor: COLORS.primarySoft,
+    borderRadius: 8,
+    color: COLORS.primary,
+    fontSize: 9,
+    fontWeight: '700',
+    marginLeft: 6,
+    overflow: 'hidden',
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+  },
+  aiDashboardSubtitle: {
+    color: COLORS.secondaryText,
+    fontSize: 10,
+    lineHeight: 15,
+    marginTop: 4,
+  },
+  aiSoilHint: {
+    color: COLORS.secondaryText,
+    fontSize: 9,
+    lineHeight: 14,
+    marginTop: 5,
+  },
+  aiRetryButton: {
+    alignSelf: 'flex-end',
+    marginBottom: 13,
+    marginTop: -7,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  aiRetryText: {
+    color: COLORS.primaryLight,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  aiOpenButton: {
+    alignItems: 'center',
+    backgroundColor: COLORS.primarySoft,
+    borderRadius: 10,
+    flexDirection: 'row',
+    marginLeft: 7,
+    paddingHorizontal: 9,
+    paddingVertical: 7,
+  },
+  aiOpenText: {
+    color: COLORS.primary,
+    fontSize: 11,
+    fontWeight: '800',
+    marginRight: 3,
+  },
+  dashboardStats: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 20,
+  },
+  dashboardStat: {
+    backgroundColor: COLORS.surface,
+    borderColor: COLORS.border,
+    borderRadius: 15,
+    borderWidth: 1,
+    flex: 1,
+    minWidth: 0,
+    padding: 10,
+    shadowColor: COLORS.shadow,
+    shadowOffset: {width: 0, height: 1},
+    shadowOpacity: 0.04,
+    shadowRadius: 5,
+    elevation: 1,
+  },
+  dashboardStatHeading: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  dashboardStatLabel: {
+    color: COLORS.secondaryText,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  dashboardStatValue: {
+    color: COLORS.text,
+    fontSize: 19,
+    fontWeight: '800',
+    marginTop: 9,
+  },
+  dashboardStatDetail: {
+    color: COLORS.secondaryText,
+    fontSize: 9,
+    marginTop: 2,
+  },
+  dashboardSectionHeading: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  dashboardSectionTitle: {
+    color: COLORS.text,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  dashboardSectionHint: {
+    color: COLORS.mutedText,
+    fontSize: 10,
+  },
+  dashboardSectionAction: {
+    alignItems: 'center',
+    flexDirection: 'row',
+  },
+  dashboardSectionActionText: {
+    color: COLORS.primaryLight,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  dashboardQuickActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginHorizontal: -3,
+    marginBottom: 13,
+  },
+  dashboardQuickAction: {
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+    borderColor: COLORS.border,
+    borderRadius: 15,
+    borderWidth: 1,
+    flex: 1,
+    marginHorizontal: 3,
+    minWidth: 0,
+    paddingHorizontal: 3,
+    paddingVertical: 10,
+    shadowColor: COLORS.shadow,
+    shadowOffset: {width: 0, height: 1},
+    shadowOpacity: 0.04,
+    shadowRadius: 5,
+    elevation: 1,
+  },
+  dashboardQuickActionIcon: {
+    alignItems: 'center',
+    borderRadius: 13,
+    height: 42,
+    justifyContent: 'center',
+    marginBottom: 7,
+    width: 42,
+  },
+  dashboardQuickActionLabel: {
+    color: COLORS.text,
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  logisticsCard: {
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+    borderColor: COLORS.border,
+    borderRadius: 17,
+    borderWidth: 1,
+    flexDirection: 'row',
+    marginBottom: 21,
+    padding: 12,
+    shadowColor: COLORS.shadow,
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  logisticsIcon: {
+    alignItems: 'center',
+    backgroundColor: COLORS.blueSoft,
+    borderRadius: 13,
+    height: 45,
+    justifyContent: 'center',
+    marginRight: 11,
+    width: 45,
+  },
+  logisticsCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  logisticsHeading: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  logisticsTitle: {
+    color: COLORS.text,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  logisticsStatus: {
+    backgroundColor: COLORS.blueSoft,
+    borderRadius: 8,
+    color: COLORS.blue,
+    fontSize: 9,
+    fontWeight: '700',
+    overflow: 'hidden',
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+  },
+  logisticsSubtitle: {
+    color: COLORS.secondaryText,
+    fontSize: 10,
+    lineHeight: 15,
+    marginTop: 4,
+  },
+  cropDashboardCard: {
+    backgroundColor: COLORS.surface,
+    borderColor: COLORS.border,
+    borderRadius: 17,
+    borderWidth: 1,
+    marginBottom: 10,
+    padding: 13,
+  },
+  cropDashboardHeading: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  cropDashboardCopy: {
+    flex: 1,
+    marginRight: 8,
+  },
+  cropDashboardName: {
+    color: COLORS.text,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  cropDashboardSubtitle: {
+    color: COLORS.secondaryText,
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 3,
+  },
+  cropStageBadge: {
+    backgroundColor: COLORS.successSoft,
+    borderRadius: 8,
+    color: COLORS.success,
+    fontSize: 9,
+    fontWeight: '700',
+    maxWidth: 105,
+    overflow: 'hidden',
+    paddingHorizontal: 7,
+    paddingVertical: 5,
+  },
+  cropDashboardMeta: {
+    marginTop: 10,
+  },
+  cropDashboardStage: {
+    color: COLORS.secondaryText,
+    fontSize: 10,
+  },
+  dashboardEmptyCard: {
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    borderWidth: 1,
+    flexDirection: 'row',
+    marginBottom: 15,
+    padding: 13,
+  },
+  dashboardEmptyCopy: {
+    flex: 1,
+    marginLeft: 9,
+  },
+  dashboardEmptyTitle: {
+    color: COLORS.text,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  dashboardEmptyText: {
+    color: COLORS.secondaryText,
+    fontSize: 10,
+    lineHeight: 15,
+    marginTop: 3,
+  },
+  marketHighlightCard: {
+    backgroundColor: COLORS.primary,
+    borderRadius: 19,
+    marginBottom: 21,
+    padding: 14,
+  },
+  marketHighlightHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  marketHighlightTitleRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flex: 1,
+  },
+  marketHighlightTitle: {
+    color: COLORS.onPrimary,
+    fontSize: 13,
+    fontWeight: '800',
+    marginLeft: 7,
+  },
+  marketHighlightLink: {
+    marginLeft: 6,
+  },
+  marketHighlightLinkText: {
+    color: '#B9F3C8',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  marketPreviewNote: {
+    color: '#C8D9D0',
+    fontSize: 9,
+    marginTop: 7,
+  },
+  marketHighlightItems: {
+    flexDirection: 'row',
+    marginTop: 12,
+  },
+  marketHighlightItem: {
+    flex: 1,
+    minWidth: 0,
+    paddingRight: 8,
+  },
+  marketHighlightDivider: {
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    marginHorizontal: 8,
+    width: 1,
+  },
+  marketHighlightProduct: {
+    color: COLORS.onPrimary,
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  marketHighlightPrice: {
+    color: '#D6E8DC',
+    fontSize: 10,
+    marginTop: 4,
+  },
+  recentActivityEmpty: {
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    borderWidth: 1,
+    flexDirection: 'row',
+    marginBottom: 14,
+    padding: 12,
+  },
+  recentActivityIcon: {
+    alignItems: 'center',
+    backgroundColor: COLORS.primarySoft,
+    borderRadius: 12,
+    height: 42,
+    justifyContent: 'center',
+    marginRight: 10,
+    width: 42,
+  },
+  recentActivityCopy: {
+    flex: 1,
+  },
+  recentActivityTitle: {
+    color: COLORS.text,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  recentActivitySubtitle: {
+    color: COLORS.secondaryText,
+    fontSize: 10,
+    lineHeight: 14,
+    marginTop: 3,
+  },
+  dashboardPressed: {
+    opacity: 0.72,
+  },
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -1289,13 +1989,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginHorizontal: -18,
     marginBottom: 24,
     paddingHorizontal: 18,
     paddingBottom: 10,
     backgroundColor: COLORS.primary,
     borderBottomLeftRadius: 18,
     borderBottomRightRadius: 18,
+    zIndex: 1,
   },
 
   brand: {
@@ -1666,6 +2366,169 @@ const styles = StyleSheet.create({
     color: COLORS.secondaryText,
   },
 
+  farmLogsButton: {
+    alignItems: 'center',
+    backgroundColor: COLORS.primary,
+    borderRadius: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 25,
+    minHeight: 50,
+    paddingHorizontal: 16,
+  },
+
+  farmLogsButtonText: {
+    color: COLORS.onPrimary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+
+  farmLogsArrow: {
+    color: COLORS.onPrimary,
+    fontSize: 24,
+  },
+
+  aiAdviceCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 15,
+    marginBottom: 25,
+  },
+
+  aiAdviceHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+
+  aiAdviceIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.primarySoft,
+  },
+
+  aiAdviceIconText: {
+    color: COLORS.primary,
+    fontSize: 22,
+    fontWeight: '800',
+  },
+
+  aiAdviceHeading: {
+    flex: 1,
+    marginLeft: 10,
+  },
+
+  aiAdviceTitle: {
+    color: COLORS.text,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+
+  aiAdviceSubtitle: {
+    color: COLORS.secondaryText,
+    fontSize: 10,
+    marginTop: 3,
+  },
+
+  aiFreeBadge: {
+    color: COLORS.primary,
+    fontSize: 9,
+    fontWeight: '800',
+    backgroundColor: COLORS.primarySoft,
+    paddingHorizontal: 7,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+
+  aiAdviceLoading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 14,
+  },
+
+  aiAdviceText: {
+    color: COLORS.text,
+    fontSize: 13,
+    lineHeight: 20,
+    marginTop: 12,
+  },
+
+  adviceRetryButton: {
+    alignSelf: 'flex-start',
+    marginTop: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: COLORS.primarySoft,
+  },
+
+  adviceRetryText: {
+    color: COLORS.primary,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+
+  soilSummary: {
+    marginTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    paddingTop: 10,
+  },
+
+  soilTitle: {
+    color: COLORS.primary,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+
+  soilText: {
+    color: COLORS.text,
+    fontSize: 12,
+    marginTop: 4,
+  },
+
+  soilCaution: {
+    color: COLORS.secondaryText,
+    fontSize: 10,
+    lineHeight: 14,
+    marginTop: 4,
+  },
+
+  soilSource: {
+    color: COLORS.secondaryText,
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 10,
+  },
+
+  askAiButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 11,
+    backgroundColor: COLORS.primary,
+  },
+
+  askAiButtonText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+
+  askAiArrow: {
+    color: '#FFFFFF',
+    fontSize: 22,
+    lineHeight: 22,
+  },
+
   /* Farm */
 
   farmCard: {
@@ -1695,6 +2558,12 @@ const styles = StyleSheet.create({
   farmInfo: {
     flex: 1,
     marginLeft: 13,
+  },
+
+  farmLoading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
 
   farmName: {

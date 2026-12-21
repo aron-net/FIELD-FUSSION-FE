@@ -7,6 +7,32 @@ type StoredAuth = {
 
 class AuthService {
   private readonly SERVICE = 'ezyfarm.auth';
+  private readonly authChangeListeners = new Set<() => void>();
+
+  subscribeToAuthChanges(listener: () => void): () => void {
+    this.authChangeListeners.add(listener);
+    return () => this.authChangeListeners.delete(listener);
+  }
+
+  private notifyAuthChange(): void {
+    this.authChangeListeners.forEach(listener => listener());
+  }
+
+  private getUserId(user: unknown): string | null {
+    if (!user || typeof user !== 'object') {
+      return null;
+    }
+
+    if ('id' in user && typeof user.id === 'string') {
+      return user.id;
+    }
+
+    if ('_id' in user && typeof user._id === 'string') {
+      return user._id;
+    }
+
+    return null;
+  }
 
   async getCredentials(): Promise<string | null> {
     try {
@@ -40,6 +66,25 @@ class AuthService {
       await Keychain.setGenericPassword('ezyfarm', JSON.stringify(storedAuth), {
         service: this.SERVICE,
       });
+      this.notifyAuthChange();
+    } catch (error) {
+      console.error('AuthService: Failed to save credentials', error);
+
+      throw error;
+    }
+  }
+
+  async setSession(token: string, user?: unknown): Promise<void> {
+    try {
+      const storedAuth: StoredAuth = {
+        token,
+        user: user ?? null,
+      };
+
+      await Keychain.setGenericPassword('ezyfarm', JSON.stringify(storedAuth), {
+        service: this.SERVICE,
+      });
+      this.notifyAuthChange();
     } catch (error) {
       console.error('AuthService: Failed to save credentials', error);
 
@@ -49,20 +94,27 @@ class AuthService {
 
   async setUser(user: unknown): Promise<void> {
     try {
-      const token = await this.getCredentials();
+      const storedAuth = await this.getStoredAuth();
 
-      if (!token) {
+      if (!storedAuth?.token) {
         return;
       }
 
-      const storedAuth: StoredAuth = {
-        token,
+      const updatedAuth: StoredAuth = {
+        token: storedAuth.token,
         user,
       };
 
-      await Keychain.setGenericPassword('ezyfarm', JSON.stringify(storedAuth), {
-        service: this.SERVICE,
-      });
+      await Keychain.setGenericPassword(
+        'ezyfarm',
+        JSON.stringify(updatedAuth),
+        {
+          service: this.SERVICE,
+        },
+      );
+      if (this.getUserId(storedAuth.user) !== this.getUserId(user)) {
+        this.notifyAuthChange();
+      }
     } catch (error) {
       console.error('AuthService: Failed to save user', error);
 
@@ -113,8 +165,11 @@ class AuthService {
       await Keychain.resetGenericPassword({
         service: this.SERVICE,
       });
+      this.notifyAuthChange();
     } catch (error) {
       console.error('AuthService: Failed to remove credentials', error);
+
+      throw error;
     }
   }
 

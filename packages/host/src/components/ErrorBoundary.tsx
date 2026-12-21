@@ -1,5 +1,6 @@
 import React from 'react';
-import {StyleSheet, Text, SafeAreaView} from 'react-native';
+import {StyleSheet, SafeAreaView} from 'react-native';
+import {LocalizedText as Text} from 'super-app-showcase-sdk';
 import {MD3Colors} from 'react-native-paper';
 import {MaterialDesignIcons as Icon} from '@react-native-vector-icons/material-design-icons/static';
 

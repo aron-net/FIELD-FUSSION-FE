@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Farm</string>
+	<string>EzyFarm</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -36,7 +36,9 @@
 		<true/>
 	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string/>
+	<string>Your location is used to show local weather and, when you choose My location, to center the farm map. It does not change saved farm boundaries.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a crop or animal photo to receive AI-assisted farming guidance.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>RepackPublicKey</key>
